@@ -1956,6 +1956,15 @@
           baseUrl: 'https://openrouter.ai/api/v1'
         };
       }
+      if (engine === 'google') {
+        return {
+          engine: 'google',
+          provider: 'google',
+          apiKey: '',
+          model: '',
+          baseUrl: ''
+        };
+      }
       return {
         engine: 'gemini',
         provider: 'gemini',
@@ -3080,37 +3089,30 @@
       }
       const sl = document.getElementById('source-lang').value || 'en';
       const aiConfig = getAiConfig();
-      const engine = aiConfig.engine;
-      const geminiKey = aiConfig.apiKey; // backward-compatible নাম
+      let engine = aiConfig.engine;
+
+      // API Key ছাড়া যে ইঞ্জিন চলতে পারে না, সেটি নির্বাচিত থাকলে কোনো
+      // confirm/toast দেখাই না — নিরবে গুগল অনুবাদে গিয়ে কাজ শেষ করি।
+      const needsKey = (engine === 'gemini' || engine === 'openrouter') && !aiConfig.apiKey;
+      const cloudOllamaWithoutKey = engine === 'ollama' && aiConfig.mode === 'cloud' && !aiConfig.apiKey;
+      if (needsKey || cloudOllamaWithoutKey) {
+        const googleRadio = document.getElementById('engine-google');
+        if (googleRadio) {
+          googleRadio.checked = true;
+          onEngineChange();
+        }
+        engine = 'google';
+        aiConfig.engine = 'google';
+        aiConfig.provider = 'google';
+        aiConfig.apiKey = '';
+        aiConfig.model = '';
+        aiConfig.baseUrl = '';
+      }
+
       const useAi = (engine === 'ollama') || ((engine === 'gemini' || engine === 'openrouter') && !!aiConfig.apiKey);
       const aiLabel = engine === 'ollama'
         ? (aiConfig.mode === 'cloud' ? 'ওলামা ক্লাউড' : 'ওলামা')
         : (engine === 'openrouter' ? 'ওপেনরাউটার' : 'জেমিনাই এআই');
-
-      if (engine === 'gemini' && !aiConfig.apiKey) {
-        const proceedWithGoogle = confirm(
-          'জেমিনাই এআই দিয়ে সাবলীল অনুবাদের জন্য আপনার একটি ফ্রি Gemini API Key প্রয়োজন।\n\n' +
-          '১. আপনি কি aistudio.google.com থেকে ১ ক্লিকে ফ্রি API Key নিতে চান? (OK চাপলে পেজ খুলবে)\n' +
-          '২. অথবা সরাসরি গুগল অনুবাদ (Google MT) দিয়ে অনুবাদ করতে চান? (Cancel চাপলে গুগল অনুবাদ চালু হবে)'
-        );
-        if (proceedWithGoogle) {
-          window.open('https://aistudio.google.com/app/apikey', '_blank');
-          return;
-        } else {
-          const googleRadio = document.getElementById('engine-google');
-          if (googleRadio) googleRadio.checked = true;
-          onEngineChange();
-        }
-      }
-      if (engine === 'openrouter' && !aiConfig.apiKey) {
-        showToast('⚠️ OpenRouter ব্যবহার করতে Settings থেকে API Key দিন।');
-        return;
-      }
-
-      if (engine === 'ollama' && aiConfig.mode === 'cloud' && !aiConfig.apiKey) {
-        showToast('⚠️ Ollama Cloud ব্যবহার করতে API Key দিন।');
-        return;
-      }
 
       showToast(useAi ? `${aiLabel} দিয়ে সম্পূর্ণ নিবন্ধ প্রাঞ্জল বাংলায় অনুবাদ হচ্ছে...` : 'সম্পূর্ণ নিবন্ধ বাক্যসহ বাংলায় অনুবাদ ও প্রমিতকরণ হচ্ছে...');
 

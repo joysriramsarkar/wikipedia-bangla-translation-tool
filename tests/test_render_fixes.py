@@ -150,3 +150,13 @@ def test_english_stub_templates_are_mapped_or_removed():
     assert "{{ডিজনি-অসম্পূর্ণ}}" in out
     assert "-stub" not in out
 
+
+def test_google_translation_has_no_gemini_confirmation_warning():
+    html = open(
+        os.path.join(ROOT, "public", "dashboard.html"), encoding="utf-8"
+    ).read()
+    assert "confirm(" not in html
+    assert "if (engine === 'google')" in html
+    assert "engine = 'google';" in html
+    assert "গুগল অনুবাদ" in html
+
