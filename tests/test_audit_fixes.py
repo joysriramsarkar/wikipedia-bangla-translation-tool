@@ -28,8 +28,10 @@ def test_citation_dates_stay_ascii():
     src = ('তিনি মন্দির নির্মাণ করেন।<ref>{{cite web|url=http://x|date=24 May 2016'
            '|access-date=2010-07-15}}</ref>')
     out = fix_text(src)["fixed"]
-    assert "date=24 May 2016" in out
+    # CS1-নিরাপদ যন্ত্রপাঠ্য রূপ (দিন-সহ তারিখ ISO-তে যায়)
+    assert "date=2016-05-24" in out
     assert "access-date=2010-07-15" in out
+    assert "date=২৪" not in out
 
 
 def test_infobox_dates_become_bengali():

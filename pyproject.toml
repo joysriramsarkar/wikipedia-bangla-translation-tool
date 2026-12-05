@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wikipedia-translation-toolkit"
-version = "1.2.0"
+version = "1.4.2"
 description = "Bengali Wikipedia translation tools for Chinese, Japanese, Russian, German and English content"
 readme = "README.md"
 authors = [

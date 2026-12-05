@@ -32,7 +32,9 @@ A unified, production-grade Python translation and transliteration framework for
 - **100% Compliance with Bengali Wikipedia Policies:** Automatic enforcement of all 13 official editing rules (100% Bengali digits `০-৯`, no word-initial `ৎ`, pre-composed nukta letters `য়, ড়, ঢ়`, `km²` $\to$ `বর্গকিমি`, removal of English maintenance templates).
 - **Wikitable Balancing & Auto-Alignment:** Robust parsing of MediaWiki tables, automatic padding with `&nbsp;` for missing cells to prevent broken table grids.
 - **Visual Web Dashboard:** Built-in web editor and management dashboard (`http://127.0.0.1:8765/dashboard`) with dark-mode UI, live draft processing, and instant policy validation.
-- **Comprehensive Test Suite:** 134 automated unit tests providing complete test coverage across all languages and processing pipelines.
+- **CS1-Safe Citation Dates:** Citation-template dates are normalised to the machine form CS1 understands (`2012-02-14`, `May 2019`); Bengali Wikipedia's CS1 then localises them, so “তারিখ পরীক্ষা করুন” errors never appear.
+- **Live Wiki Verification:** The `verify` command and the dashboard button check every template, category and internal link against the live Bengali Wikipedia API.
+- **Comprehensive Test Suite:** 168 automated unit tests providing complete test coverage across all languages and processing pipelines.
 
 ---
 
@@ -52,6 +54,7 @@ A unified, production-grade Python translation and transliteration framework for
 
 - [`common/`](file:///c:/Users/joysr/Documents/উইকিপিডিয়া%20অনুবাদ/common/):
   - `bengali_utils.py`: Centralized digit conversion (`0-9` $\to$ `০-৯`), nukta normalization, reign date transformation (`r. [year]` $\to$ `শাসনকাল: [বছর]`), unit superscripts removal (`km²` $\to$ `বর্গকিমি`), and maintenance template eradication (`{{Use British English}}`, `{{Short description}}`).
+  - `citation_utils.py`: Normalises citation-template dates to the CS1 machine form (`YYYY-MM-DD`, `Month YYYY`), understands English and Bengali month names, and reports unparseable dates.
 - [`cx_postprocess/`](file:///c:/Users/joysr/Documents/উইকিপিডিয়া%20অনুবাদ/cx_postprocess/):
   - `pipeline.py`: Wikipedia Content Translation (CX) post-processing and sanitization engine.
   - `server.py`: Local HTTP web server providing REST APIs for dashboard operations.
@@ -63,6 +66,7 @@ A unified, production-grade Python translation and transliteration framework for
   - `sort_bengali.py`: Sorts items strictly according to standard Bengali alphabetical order (`অ-হ`).
   - `verify_table.py`: Validates column counts and table balance in wikitables.
   - `stats.py`: Measures translation progress and token counts.
+  - `wiki_check.py`: Verifies templates, categories and internal links against the live MediaWiki API.
 - [`wikitext_templates/`](file:///c:/Users/joysr/Documents/উইকিপিডিয়া%20অনুবাদ/wikitext_templates/):
   - Standard Bengali Wikipedia templates for infoboxes (`তথ্যছক ব্যক্তি`, `তথ্যছক বসতি`, `তথ্যছক চলচ্চিত্র`) and tables.
 - [`archive/`](file:///c:/Users/joysr/Documents/উইকিপিডিয়া%20অনুবাদ/archive/):
@@ -84,7 +88,9 @@ Open your browser and navigate to: **`http://127.0.0.1:8765/dashboard`**
 1. **Live Post-Processing:** Paste raw drafts directly from Wikipedia Content Translation (CX) and apply all 13 rules in one click.
 2. **Infobox & Table Sanitizer:** Auto-formats infobox parameters and prevents broken table markup.
 3. **Draft Storage:** Save, restore, and organize ongoing translations locally.
-4. **Instant Policy Validator:** Live visual inspection and warning alerts for any rule violations.
+4. **Instant Policy Validator:** Live visual inspection and warning alerts for any rule violations, including broken citation dates.
+5. **Live Wiki Verification:** One click checks every template, category and internal link against the live Bengali Wikipedia.
+6. **One-Click Auto-Fix:** The 🩹 button pads short table rows with `&nbsp;`, normalises citation dates for CS1 and repairs decomposed nukta characters.
 
 ---
 
@@ -139,6 +145,10 @@ python cli.py german -i film_table.txt -o bn_table.txt --table-only
 
 # Validate a translated draft against the 13 rules:
 python cli.py english -i translated_draft.txt --check-rules
+
+# Verify templates, categories and links against live Bengali Wikipedia:
+python cli.py verify -i translated_draft.txt
+python cli.py verify -i translated_draft.txt --json
 ```
 
 ### 2. Python API Usage
@@ -177,7 +187,7 @@ python examples/demo.py
 
 ## 🧪 Testing & Validation
 
-Run the complete test suite (134 automated tests):
+Run the complete test suite (176 automated tests):
 ```bash
 python run_all_tests.py
 # Falls back to a stdlib runner when pytest is not installed:
@@ -208,7 +218,7 @@ python clean.py
 ├── wikitext_templates/             # Standard infobox & table wikitext templates
 ├── examples/                       # Usage examples & all-in-one demo.py
 ├── docs/                           # Architecture & user documentation
-├── tests/                          # 134-test automated unit test suite
+├── tests/                          # 176-test automated unit test suite
 ├── archive/                        # Completed article data & script archives
 ├── চীনা-বাংলা অনুবাদ/             # Chinese-to-Bengali translation engine
 ├── জাপানি-বাংলা অনুবাদ/           # Japanese-to-Bengali translation engine

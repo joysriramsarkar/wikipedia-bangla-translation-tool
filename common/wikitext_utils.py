@@ -75,6 +75,16 @@ def _split_cells(line, separator):
     return parts
 
 
+def _cell_span(cell: str) -> tuple[int, int]:
+    """একটি ঘরের (colspan, rowspan) বের করে; ডিফল্ট (১, ১)।"""
+    colspan = re.search(r'colspan\s*=\s*["\']?(\d+)', cell, re.IGNORECASE)
+    rowspan = re.search(r'rowspan\s*=\s*["\']?(\d+)', cell, re.IGNORECASE)
+    return (
+        int(colspan.group(1)) if colspan else 1,
+        int(rowspan.group(1)) if rowspan else 1,
+    )
+
+
 def analyze_wikitable(text):
     """Check wikitable structure (Rule 6: equal columns, no empty cells).
 
@@ -91,10 +101,10 @@ def analyze_wikitable(text):
           ],
         }
 
-    Cells are counted per row (lines between ``|-`` markers); cells that are
-    empty are reported because Bengali Wikipedia requires ``&nbsp;`` there.
-    Rows using ``colspan`` are skipped for the column check, since they are
-    legitimately shorter.
+    ``rowspan``/``colspan`` মেনে কলাম গোনা হয়: আগের সারির rowspan যে ঘরগুলো
+    দখল করে আছে সেগুলো এই সারির বৈধ ঘর হিসেবে ধরা হয়। ফলে রেপার্টরি
+    টেবিলের মতো (যেখানে পরের সারিতে ইচ্ছাকৃতভাবে কম ঘর থাকে) সারণি আর
+    ভুলভাবে “কলাম অসামঞ্জস্য” দেখায় না।
     """
     report = {'tables': 0, 'rows': 0, 'header_cols': None, 'issues': []}
     lines = text.splitlines()
@@ -102,30 +112,48 @@ def analyze_wikitable(text):
     in_table = False
     header_cols = None
     current_row = None
+    row_index = 0
+    occupied: dict[int, int] = {}  # column -> শেষ যে row_index পর্যন্ত দখল
 
     def finish_row(row):
+        nonlocal row_index
         if row is None:
             return
         report['rows'] += 1
-        if (header_cols and row['cells'] != header_cols
-                and not row['colspan']):
+        row_index += 1
+
+        # আগের সারির rowspan এখনো যে কলামগুলো দখল করে আছে
+        covered = {col for col, expiry in occupied.items() if expiry >= row_index}
+        for col in [c for c, expiry in occupied.items() if expiry < row_index]:
+            del occupied[col]
+
+        column = 0
+        for cell in row['cells_data']:
+            while column in covered:
+                column += 1
+            colspan, rowspan = _cell_span(cell)
+            for offset in range(colspan):
+                covered.add(column + offset)
+                if rowspan > 1:
+                    occupied[column + offset] = row_index + rowspan - 1
+            column += colspan
+
+        if header_cols and len(covered) != header_cols:
             report['issues'].append({
                 'type': 'column_count',
                 'line': row['line'],
-                'count': row['cells'],
+                'count': len(covered),
                 'expected': header_cols,
-                'message': (f"সারিতে {to_bengali_digits(str(row['cells']))}টি ঘর, "
+                'message': (f"সারিতে {to_bengali_digits(str(len(covered)))}টি ঘর, "
                             f"হেডারে {to_bengali_digits(str(header_cols))}টি "
                             f"— কলাম অসামঞ্জস্য"),
             })
-        for column in row['empty']:
-            if row['colspan']:
-                continue
+        for column_number in row['empty']:
             report['issues'].append({
                 'type': 'empty_cell',
                 'line': row['line'],
-                'column': column,
-                'message': f"{to_bengali_digits(str(column))} নম্বর ঘরটি খালি — &nbsp; ব্যবহার করুন",
+                'column': column_number,
+                'message': f"{to_bengali_digits(str(column_number))} নম্বর ঘরটি খালি — &nbsp; ব্যবহার করুন",
             })
 
     for number, raw in enumerate(lines, 1):
@@ -137,6 +165,8 @@ def analyze_wikitable(text):
                 report['tables'] += 1
                 header_cols = None
                 current_row = None
+                row_index = 0
+                occupied = {}
             continue
 
         if line.startswith('|}'):
@@ -155,25 +185,23 @@ def analyze_wikitable(text):
 
         if line.startswith('!'):
             cells = _split_cells(line[1:], '!!')
+            width = sum(_cell_span(cell)[0] for cell in cells)
             if header_cols is None:
-                header_cols = len(cells)
+                header_cols = width
                 report['header_cols'] = header_cols
             else:
-                header_cols += len(cells)
+                header_cols += width
                 report['header_cols'] = header_cols
             continue
 
         if line.startswith('|'):
             cells = _split_cells(line[1:], '||')
             if current_row is None:
-                current_row = {'line': number, 'cells': 0, 'empty': [],
-                               'colspan': False}
-            for index, cell in enumerate(cells, start=current_row['cells'] + 1):
+                current_row = {'line': number, 'cells_data': [], 'empty': []}
+            for cell in cells:
                 if not cell.strip():
-                    current_row['empty'].append(index)
-            current_row['cells'] += len(cells)
-            if 'colspan' in line:
-                current_row['colspan'] = True
+                    current_row['empty'].append(len(current_row['cells_data']) + 1)
+                current_row['cells_data'].append(cell)
             continue
 
         # Continuation text of the previous cell: nothing to count.

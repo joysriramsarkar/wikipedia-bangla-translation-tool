@@ -53,3 +53,31 @@ def test_missing_input_returns_error():
     code, out = _run(['english', '-i', 'no_such_file_12345.txt', '--check-rules'])
     assert code == 1
     assert 'পাওয়া যায়নি' in out
+
+
+def test_verify_command_renders_report(monkeypatch):
+    import scripts.wiki_check as wiki_check
+
+    def fake_verify(text, lang='bn'):
+        return {
+            'ok': True,
+            'lang': lang,
+            'templates': [{'title': 'তথ্যছক গান', 'status': 'missing', 'resolved': ''}],
+            'categories': [],
+            'links': [],
+            'missing': {'templates': ['তথ্যছক গান'], 'categories': [], 'links': []},
+            'summary': {
+                'templates': {'total': 1, 'existing': 0, 'missing': 1},
+                'categories': {'total': 0, 'existing': 0, 'missing': 0},
+                'links': {'total': 0, 'existing': 0, 'missing': 0},
+            },
+        }
+
+    monkeypatch.setattr(wiki_check, 'verify_page', fake_verify)
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, 'draft.txt')
+        _write(path, '{{তথ্যছক গান}}')
+        code, out = _run(['verify', '-i', path])
+    assert code == 0
+    assert 'উইকি যাচাই' in out
+    assert 'তথ্যছক গান' in out

@@ -175,7 +175,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif path == "/health":
-            body = json.dumps({"ok": True, "service": "cx-bn-fix"}).encode("utf-8")
+            body = json.dumps({"ok": True, "service": "cx-bn-fix", "version": "1.4.2"}).encode("utf-8")
             self.send_response(200)
             self._cors()
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -487,6 +487,101 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif path == "/autofix":
+            length = int(self.headers.get("Content-Length", 0))
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except ValueError:
+                data = {}
+
+            text = data.get("text", "")
+            if not isinstance(text, str) or not text.strip():
+                status = 400
+                payload = {"ok": False, "error": "ঠিক করার জন্য কোনো উইকিটেক্সট পাওয়া যায়নি।"}
+            else:
+                try:
+                    from .table_fix import fix_tables
+                    from common.bengali_utils import (
+                        normalize_nukta_chars,
+                        to_bengali_digits_safe,
+                    )
+                except ImportError:
+                    from table_fix import fix_tables  # type: ignore[no-redef]
+                    from bengali_utils import (  # type: ignore[no-redef]
+                        normalize_nukta_chars,
+                        to_bengali_digits_safe,
+                    )
+                fixed = to_bengali_digits_safe(fix_tables(text))
+                fixed = normalize_nukta_chars(fixed)
+                status = 200
+                payload = {"ok": True, "fixed": fixed}
+
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self._cors()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/fix_tables":
+            length = int(self.headers.get("Content-Length", 0))
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except ValueError:
+                data = {}
+
+            text = data.get("text", "")
+            if not isinstance(text, str) or not text.strip():
+                status = 400
+                payload = {"ok": False, "error": "ঠিক করার জন্য কোনো উইকিটেক্সট পাওয়া যায়নি।"}
+            else:
+                try:
+                    from .table_fix import fix_tables
+                except ImportError:
+                    from table_fix import fix_tables  # type: ignore[no-redef]
+                status = 200
+                payload = {"ok": True, "fixed": fix_tables(text)}
+
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self._cors()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/verify":
+            length = int(self.headers.get("Content-Length", 0))
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except ValueError:
+                data = {}
+
+            text = data.get("text", "")
+            lang = str(data.get("lang") or "bn")
+            if not isinstance(text, str) or not text.strip():
+                status = 400
+                payload = {"ok": False, "error": "যাচাইয়ের জন্য কোনো উইকিটেক্সট পাওয়া যায়নি।"}
+            else:
+                if PROJECT_DIR not in sys.path:
+                    sys.path.insert(0, PROJECT_DIR)
+                try:
+                    from scripts.wiki_check import verify_page
+                    status = 200
+                    payload = {"ok": True, "report": verify_page(text, lang=lang)}
+                except Exception as exc:
+                    status = 500
+                    payload = {"ok": False, "error": str(exc)}
+
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self._cors()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif path == "/validate":
             length = int(self.headers.get("Content-Length", 0))
             raw = self.rfile.read(length) if length else b"{}"
@@ -556,6 +651,11 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 import urllib.parse
                 import urllib.request
+                try:
+                    from .table_fix import fix_tables
+                except ImportError:
+                    from table_fix import fix_tables  # type: ignore[no-redef]
+                wikitext = fix_tables(wikitext)
                 parse_data = urllib.parse.urlencode({
                     "action": "parse",
                     "text": wikitext,

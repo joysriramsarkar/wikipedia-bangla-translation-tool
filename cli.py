@@ -78,11 +78,41 @@ def print_rule_report(report, label):
     unchecked = report.get('unchecked_rules', [])
     if unchecked:
         print(f"  ℹ️  অর্থগত বিচারের বিষয়: নিয়ম {', '.join(unchecked)}")
+    citation = report.get('citation_dates') or {}
+    citation_issues = citation.get('issues') or []
+    if citation_issues:
+        print("  ⚠️ সূত্রের তারিখ (CS1):")
+        for item in citation_issues[:10]:
+            print(f"       • {item['param']}{item['value']} → প্রস্তাব: {item['suggestion']}")
+        if len(citation_issues) > 10:
+            extra = to_bengali_digits(str(len(citation_issues) - 10))
+            print(f"       • আরও {extra}টি সূত্র-তারিখ সমস্যা আছে")
     if report['valid']:
         print("  ✅ স্বয়ংক্রিয়ভাবে যাচাইযোগ্য কোনো নিয়ম লঙ্ঘন পাওয়া যায়নি।")
     else:
         count = to_bengali_digits(str(report['issue_count']))
         print(f"  ⚠️ মোট {count}টি সমস্যা পাওয়া গেছে।")
+    if citation_issues:
+        count = to_bengali_digits(str(len(citation_issues)))
+        print(f"  ⚠️ সূত্রের তারিখে {count}টি সমস্যা পাওয়া গেছে।")
+
+
+def print_wiki_report(report, label):
+    """লাইভ উইকি যাচাইয়ের ফল ছাপে।"""
+    print(f"\n🔎 উইকি যাচাই ({label}):")
+    names = [('templates', 'টেমপ্লেট'), ('categories', 'বিষয়শ্রেণী'), ('links', 'লিংক')]
+    for key, title in names:
+        summary = report['summary'][key]
+        total = to_bengali_digits(str(summary['total']))
+        missing = to_bengali_digits(str(summary['missing']))
+        print(f"  • {title}: {total}টি, অনুপস্থিত {missing}টি")
+        for item in report[key]:
+            if item['status'] == 'missing':
+                print(f"       ⚠️ {item['title']}")
+            elif item['status'] == 'redirect':
+                print(f"       ↪ {item['title']} → {item['resolved']}")
+    if not any(report['missing'].values()):
+        print("  ✅ ব্যবহৃত সব টেমপ্লেট, বিষয়শ্রেণী ও লিংক পাওয়া গেছে।")
 
 
 def main(argv=None):
@@ -97,6 +127,7 @@ Available tools:
   german    - German to Bengali translation (জার্মান-বাংলা)
   english   - English to Bengali translation (ইংরেজি-বাংলা)
   check     - Check Bengali Wikipedia rules on a draft file (নীতিমালা যাচাই)
+  verify    - Verify templates, categories and links against live bn.wikipedia (উইকি যাচাই)
   info      - System info and module status
 
 Examples:
@@ -104,12 +135,14 @@ Examples:
   python cli.py english -i article.txt -o article_bn.txt --engine mt
   python cli.py german -i films.txt -o films_bn.txt --table-only
   python cli.py check -i draft.txt
+  python cli.py verify -i draft.txt
+  python cli.py verify -i draft.txt --lang en --json
   python cli.py english -i draft.txt --check-rules
   python cli.py english -i source.txt -o draft.txt --check-rules
         '''
     )
-    parser.add_argument('command', choices=['chinese', 'japanese', 'russian', 'german', 'english', 'tamil', 'info', 'check'],
-                        help='অনুবাদ কমান্ড, তথ্য বা যাচাই')
+    parser.add_argument('command', choices=['chinese', 'japanese', 'russian', 'german', 'english', 'tamil', 'info', 'check', 'verify'],
+                        help='অনুবাদ কমান্ড, তথ্য, যাচাই বা উইকি-লিংক পরীক্ষা')
     parser.add_argument('--input', '-i', help='ইনপুট ফাইলের পথ')
     parser.add_argument('--output', '-o', help='আউটপুট ফাইলের পথ')
     parser.add_argument('--table-only', '-t', action='store_true', help='কেবল সারণি অনুবাদ করুন')
@@ -123,11 +156,13 @@ Examples:
     parser.add_argument('--ollama-url', help='Ollama বেস URL')
     parser.add_argument('--openrouter-key', help='OpenRouter API Key')
     parser.add_argument('--model', help='AI মডেলের নাম (ডিফল্ট: provider অনুযায়ী)')
+    parser.add_argument('--lang', default='bn', help='উইকি যাচাইয়ের ভাষা কোড (ডিফল্ট: bn)')
+    parser.add_argument('--json', action='store_true', help='উইকি যাচাইয়ের ফল JSON হিসেবে দেখান')
 
     args = parser.parse_args(argv)
 
     if args.command == 'info':
-        print("উইকিপিডিয়া অনুবাদ টুলকিট (Wikipedia Translation Toolkit) v1.2.0")
+        print("উইকিপিডিয়া অনুবাদ টুলকিট (Wikipedia Translation Toolkit) v1.4.2")
         print("অবস্থান:", BASE_DIR)
         print("\nউপলব্ধ ভাষা মডিউলসমূহ:")
         for mod in LANG_MODULES:
@@ -149,6 +184,24 @@ Examples:
 
     with open(args.input, 'r', encoding='utf-8') as f:
         content = f.read()
+
+    # আলাদা 'verify' কমান্ড: লাইভ উইকিপিডিয়া API দিয়ে টেমপ্লেট/বিষয়শ্রেণী/লিংক যাচাই
+    if args.command == 'verify':
+        try:
+            from scripts.wiki_check import verify_page
+        except ImportError:
+            from wiki_check import verify_page  # type: ignore[no-redef]
+        try:
+            report = verify_page(content, lang=args.lang)
+        except Exception as exc:
+            print(f"ত্রুটি: উইকিপিডিয়া API-তে সংযোগ করা যায়নি — {exc}")
+            return 1
+        if args.json:
+            import json
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print_wiki_report(report, f"{args.lang}.wikipedia.org")
+        return 0
 
     # আলাদা 'check' কমান্ড থাকলে সরাসরি ইনপুট খসড়াটি যাচাই করে প্রস্থান
     if args.command == 'check':

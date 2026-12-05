@@ -200,3 +200,98 @@ def test_series_overview_template_and_params_kept():
     assert "#FF8000" in out
     assert "episodes17 = ২৪" in out
 
+
+def test_missing_table_cells_are_padded():
+    """শেষ কলাম বাদ পড়লে সারি হেডারের সমান করতে ``&nbsp;`` ঘর যোগ হয়।"""
+    from cx_postprocess.table_fix import fix_tables
+    from common.wikitext_utils import analyze_wikitable
+
+    src = (
+        '{| class="wikitable"\n'
+        '! বছর !! চলচ্চিত্র !! ভূমিকা !! টীকা\n'
+        '|-\n'
+        '| 1992\n'
+        '| কাঠের মধ্যে\n'
+        '| রূপঞ্জেলের যুবরাজ\n'
+        '|-\n'
+        '| 1993\n'
+        '| "ডায়িং ছোট দোকান"\n'
+        '| সেমুর ক্লেবর্ন\n'
+        '|-\n'
+        '| 1994\n'
+        '| উইজ\n'
+        '| সিংহ\n'
+        '| জার্মান টুর\n'
+        '|}'
+    )
+    out = fix_tables(src)
+    assert out.count('| &nbsp;') == 2
+    assert analyze_wikitable(out)['issues'] == []
+
+
+def test_table_with_colspan_is_left_alone():
+    from cx_postprocess.table_fix import fix_tables
+
+    src = (
+        '{| class="wikitable"\n'
+        '! ক !! খ !! গ\n'
+        '|-\n'
+        '| colspan="3" | শিরোনাম\n'
+        '|-\n'
+        '| ১ || ২ || ৩\n'
+        '|}'
+    )
+    assert fix_tables(src) == src
+
+
+def test_pipeline_balances_broken_table():
+    from cx_postprocess.pipeline import fix_text
+
+    src = (
+        '{| class="wikitable"\n'
+        '! ক !! খ\n'
+        '|-\n'
+        '| ১\n'
+        '|}'
+    )
+    out = fix_text(src)['fixed']
+    assert '| &nbsp;' in out
+
+
+def test_rowspan_rows_are_not_padded():
+    """rowspan-এর কারণে ছোট সারি বৈধ — সেখানে ``&nbsp;`` যোগ হয় না।"""
+    from cx_postprocess.table_fix import fix_tables
+    from common.wikitext_utils import analyze_wikitable
+
+    src = (
+        '{| class="wikitable"\n'
+        '! ক !! খ !! গ\n'
+        '|-\n'
+        '| ১ || rowspan="2" | ২ || ৩\n'
+        '|-\n'
+        '| ৪ || ৫\n'
+        '|}'
+    )
+    out = fix_tables(src)
+    assert '&nbsp;' not in out
+    assert 'rowspan="2"' in out
+    assert analyze_wikitable(out)['issues'] == []
+
+
+def test_rowspan_table_still_pads_truly_missing_cell():
+    from cx_postprocess.table_fix import fix_tables
+    from common.wikitext_utils import analyze_wikitable
+
+    src = (
+        '{| class="wikitable"\n'
+        '! ক !! খ !! গ !! ঘ\n'
+        '|-\n'
+        '| ১ || rowspan="2" | ২ || ৩ || ৪\n'
+        '|-\n'
+        '| ৫ || ৬\n'
+        '|}'
+    )
+    out = fix_tables(src)
+    assert out.count('| &nbsp;') == 1
+    assert analyze_wikitable(out)['issues'] == []
+

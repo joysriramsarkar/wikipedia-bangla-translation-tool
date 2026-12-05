@@ -102,20 +102,20 @@ def remove_maintenance_templates(text):
 # Ordinals
 # ---------------------------------------------------------------------------
 
+_ORDINAL_SUFFIX = {
+    1: 'ম', 2: 'য়', 3: 'য়', 4: 'র্থ', 5: 'ম',
+    6: 'ষ্ঠ', 7: 'ম', 8: 'ম', 9: 'ম', 10: 'ম',
+}
+
+
 def _ordinal_suffix(number: int) -> str:
-    if number == 1:
-        return 'ম'
-    if number in (2, 3):
-        return 'য়'
-    if number == 4:
-        return 'র্থ'
-    if number == 6:
-        return 'ষ্ঠ'
-    return 'ম'
+    """Return the Bengali ordinal suffix (১ম, ২য়, ৪র্থ … ১১তম, ২১তম)."""
+    # ১–১০ have irregular suffixes; from ১১ onward “তম” is used throughout.
+    return _ORDINAL_SUFFIX.get(number, 'তম')
 
 
 def convert_ordinals(text):
-    """Convert English ordinals: 2nd -> ২য়, 4th -> ৪র্থ, 5th -> ৫ম, 6th -> ৬ষ্ঠ."""
+    """Convert English ordinals: 21st -> ২১তম, 4th -> ৪র্থ, 6th -> ৬ষ্ঠ."""
     if not text:
         return text
 
@@ -123,8 +123,9 @@ def convert_ordinals(text):
         number = int(match.group(1))
         return match.group(1).translate(BN_DIGITS) + _ordinal_suffix(number)
 
-    # Only one/two digit ordinals so that years (2007) are not touched.
-    return re.sub(r'\b(\d{1,2})(st|nd|rd|th)\b', _repl, text, flags=re.IGNORECASE)
+    # Only one/two/three digit ordinals so that years (2007) are not touched.
+    return re.sub(r'\b(\d{1,3})(st|nd|rd|th)\b', _repl, text, flags=re.IGNORECASE)
+
 
 
 def fix_template_parameter_digits(text):
@@ -473,16 +474,100 @@ def repair_machine_identifiers(text: str) -> str:
     return text
 
 
+# ---------------------------------------------------------------------------
+# Visible dates
+# ---------------------------------------------------------------------------
+
+#: English month → Bengali month, used after digit conversion for prose and
+#: infobox dates (citation dates are masked and localised by CS1 itself).
+_EN_TO_BN_MONTH = {
+    'january': 'জানুয়ারি', 'jan': 'জানুয়ারি',
+    'february': 'ফেব্রুয়ারি', 'feb': 'ফেব্রুয়ারি',
+    'march': 'মার্চ', 'mar': 'মার্চ',
+    'april': 'এপ্রিল', 'apr': 'এপ্রিল',
+    'may': 'মে',
+    'june': 'জুন', 'jun': 'জুন',
+    'july': 'জুলাই', 'jul': 'জুলাই',
+    'august': 'আগস্ট', 'aug': 'আগস্ট',
+    'september': 'সেপ্টেম্বর', 'sep': 'সেপ্টেম্বর', 'sept': 'সেপ্টেম্বর',
+    'october': 'অক্টোবর', 'oct': 'অক্টোবর',
+    'november': 'নভেম্বর', 'nov': 'নভেম্বর',
+    'december': 'ডিসেম্বর', 'dec': 'ডিসেম্বর',
+}
+
+_MONTH_ALT = '|'.join(sorted(_EN_TO_BN_MONTH, key=len, reverse=True))
+
+
+def localize_month_names(text):
+    """Turn English month names next to Bengali digits into Bengali months.
+
+    ``১৪ February ২০১২`` → ``১৪ ফেব্রুয়ারি ২০১২``.  The patterns deliberately
+    require Bengali digits, so ASCII dates that must stay machine-readable are
+    never touched.
+    """
+    if not text:
+        return text
+
+    def _month(name):
+        return _EN_TO_BN_MONTH[name.lower().rstrip('.')]
+
+    bn = r'[০-৯]'
+    month_pat = rf'(?<![A-Za-z])({_MONTH_ALT})(?![A-Za-z])'
+    # 14 February 2012
+    text = re.sub(
+        rf'({bn}{{1,2}})\s+{month_pat}\.?,?\s+({bn}{{4}})',
+        lambda m: f'{m.group(1)} {_month(m.group(2))} {m.group(3)}',
+        text,
+        flags=re.IGNORECASE,
+    )
+    # February 14, 2012
+    text = re.sub(
+        rf'{month_pat}\.?\s+({bn}{{1,2}}),?\s+({bn}{{4}})',
+        lambda m: f'{m.group(2)} {_month(m.group(1))} {m.group(3)}',
+        text,
+        flags=re.IGNORECASE,
+    )
+    # February 2012
+    text = re.sub(
+        rf'{month_pat}\.?\s+({bn}{{4}})(?!\s*{bn})',
+        lambda m: f'{_month(m.group(1))} {m.group(2)}',
+        text,
+        flags=re.IGNORECASE,
+    )
+    return text
+
+
 def to_bengali_digits_safe(text):
+
     """Convert visible digits to Bengali while keeping wikitext working.
 
     Protected: ``<...>`` tags and attributes, URLs, ``[[File:...]]`` targets,
     template parameter names, coordinates, ISBN/DOI/PMID, ``NNNpx`` sizes,
-    CSS colours and HTML entities.  Everything else — prose, table cells,
-    captions — is converted, including ordinals (``2nd`` -> ``২য়``).
+    CSS colours, HTML entities and citation dates (CS1 parses those itself).
+
+    Everything else — prose, table cells, captions — is converted, including
+    ordinals (``2nd`` -> ``২য়``).
     """
     if not text:
         return text
+
+    # Citation dates are normalised to the machine form CS1 understands and
+    # then hidden from the digit conversion.  Without this, ``|date=May 2019``
+    # becomes ``|date=May ২০১৯`` and CS1 renders a red “তারিখ পরীক্ষা করুন”.
+    try:
+        from .citation_utils import (
+            mask_citation_dates,
+            normalize_citation_dates,
+            restore_citation_dates,
+        )
+    except ImportError:  # ``bengali_utils`` loaded as a top-level module
+        from citation_utils import (
+            mask_citation_dates,
+            normalize_citation_dates,
+            restore_citation_dates,
+        )
+    text = normalize_citation_dates(text)
+    text, citation_spans = mask_citation_dates(text)
 
     parts = _HTML_TAG_SPLIT.split(text)
     out = []
@@ -494,7 +579,10 @@ def to_bengali_digits_safe(text):
         else:
             out.append(_convert_text_node(part))
     res = fix_template_parameter_digits(''.join(out))
+    res = localize_month_names(res)
+    res = restore_citation_dates(res, citation_spans)
     return repair_machine_identifiers(res)
+
 
 
 def strip_technical_spans(text):

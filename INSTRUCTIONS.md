@@ -10,6 +10,7 @@
 উইকিপিডিয়া অনুবাদ/
 ├── common/                    # সকল মডিউলের জন্য সাধারণ ইউটিলিটি
 │   ├── bengali_utils.py      # বাংলা সংখ্যা, 'r.' → 'শাসনকাল:', ইউনিকোড নরমালাইজেশন
+│   ├── citation_utils.py     # সূত্রের তারিখ CS1-নিরাপদ রূপে রূপান্তর ও যাচাই
 │   ├── wikitext_utils.py     # উইকিটেক্সট ফরম্যাটিং
 │   └── __init__.py
 ├── চীনা-বাংলা অনুবাদ/        # চীনা → বাংলা অনুবাদ টুলস
@@ -34,6 +35,17 @@
 - `replace_short_desc(text)` - `{{Short description}}` মুছে ফেলা
 - `fix_en_dash_years(text)` - হাইফেন ঠিক করা
 - `to_bengali_text(text)` - সকল নিয়ম একসাথে প্রয়োগ
+
+### citation_utils.py
+- `normalize_citation_dates(text)` - সূত্র টেমপ্লেটের তারিখ CS1-নিরাপদ রূপে (`2012-02-14`, `May 2019`) রূপান্তর
+- `normalize_date_value(value)` - একক তারিখের মান স্বাভাবিককরণ (বাংলা/ইংরেজি মাসের নামসহ)
+- `find_citation_date_issues(text)` - CS1-এ ভাঙা তারিখ শনাক্ত করে প্রস্তাবিত মান ফেরত দেয়
+- `mask_citation_dates(text)` / `restore_citation_dates(text, spans)` - সংখ্যা রূপান্তরের সময় তারিখ অক্ষত রাখার হেল্পার
+
+### scripts/wiki_check.py
+- `verify_page(text, lang='bn')` - ব্যবহৃত টেমপ্লেট, বিষয়শ্রেণী ও লিংক লাইভ API দিয়ে যাচাই
+- `extract_templates(text)`, `extract_categories(text)`, `extract_links(text)` - উইকিটেক্সট থেকে নাম বের করা
+- `_query_status(lang, titles, prefix='')` - একাধিক শিরোনামের অস্তিত্ব/রিডাইরেক্ট অবস্থা
 
 ## ব্যবহার
 
@@ -72,6 +84,10 @@ python cli.py english -i input.txt -o output.txt --engine mt --ai
 
 # অনূদিত খসড়া ফাইলের উইকিপিডিয়া নীতিমালা যাচাই
 python cli.py check -i draft.txt
+
+# টেমপ্লেট, বিষয়শ্রেণী ও লিংক লাইভ বাংলা উইকিপিডিয়ায় আছে কি না যাচাই
+python cli.py verify -i draft.txt
+python cli.py verify -i draft.txt --json
 ```
 
 ### ৪) ইউনিফাইড API

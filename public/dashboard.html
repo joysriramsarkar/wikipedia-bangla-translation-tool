@@ -1132,6 +1132,8 @@
               <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                 <button type="button" class="mw-btn" onclick="togglePreviewBtn()">👁️ প্রাকদর্শন দেখুন</button>
                 <button type="button" class="mw-btn" onclick="validateRules()">✅ নীতিমালা যাচাই</button>
+                <button type="button" class="mw-btn" onclick="autoFix()">🩹 অটো-ফিক্স</button>
+                <button type="button" class="mw-btn" onclick="verifyAgainstWiki()">🌐 উইকি যাচাই</button>
                 <button type="button" class="mw-btn" onclick="copyOutput()">📋 কোড কপি</button>
                 <button type="button" id="btn-save-draft" class="mw-btn" onclick="saveAsDraft()">💾 খসড়া সংরক্ষণ</button>
                 <span id="draft-save-status" class="draft-save-status" role="status" aria-live="polite"></span>
@@ -3089,24 +3091,21 @@
       }
       const sl = document.getElementById('source-lang').value || 'en';
       const aiConfig = getAiConfig();
-      let engine = aiConfig.engine;
+      const engine = aiConfig.engine;
 
-      // API Key ছাড়া যে ইঞ্জিন চলতে পারে না, সেটি নির্বাচিত থাকলে কোনো
-      // confirm/toast দেখাই না — নিরবে গুগল অনুবাদে গিয়ে কাজ শেষ করি।
-      const needsKey = (engine === 'gemini' || engine === 'openrouter') && !aiConfig.apiKey;
-      const cloudOllamaWithoutKey = engine === 'ollama' && aiConfig.mode === 'cloud' && !aiConfig.apiKey;
-      if (needsKey || cloudOllamaWithoutKey) {
-        const googleRadio = document.getElementById('engine-google');
-        if (googleRadio) {
-          googleRadio.checked = true;
-          onEngineChange();
-        }
-        engine = 'google';
-        aiConfig.engine = 'google';
-        aiConfig.provider = 'google';
-        aiConfig.apiKey = '';
-        aiConfig.model = '';
-        aiConfig.baseUrl = '';
+      // Google MT-এর জন্য কোনো Key লাগে না — সেটি নির্বাচিত থাকলে কোনো
+      // ওয়ার্নিং দেখাই না। অন্য ইঞ্জিনে Key না থাকলে স্পষ্ট টোস্ট দেখাই।
+      if (engine === 'gemini' && !aiConfig.apiKey) {
+        showToast('⚠️ Gemini API Key দিন (Settings-এ) অথবা গুগল অনুবাদ নির্বাচন করুন।');
+        return;
+      }
+      if (engine === 'openrouter' && !aiConfig.apiKey) {
+        showToast('⚠️ OpenRouter API Key দিন (Settings-এ) অথবা গুগল অনুবাদ নির্বাচন করুন।');
+        return;
+      }
+      if (engine === 'ollama' && aiConfig.mode === 'cloud' && !aiConfig.apiKey) {
+        showToast('⚠️ Ollama Cloud API Key দিন (Settings-এ) অথবা গুগল অনুবাদ নির্বাচন করুন।');
+        return;
       }
 
       const useAi = (engine === 'ollama') || ((engine === 'gemini' || engine === 'openrouter') && !!aiConfig.apiKey);
@@ -3212,6 +3211,38 @@
       document.getElementById('validation-panel').style.display = 'none';
     }
 
+    async function readJsonOrStale(res) {
+      const type = res.headers.get('content-type') || '';
+      if (!type.includes('application/json')) {
+        throw new Error('সার্ভারটি পুরোনো — টার্মিনালে Ctrl+C দিয়ে বন্ধ করে আবার `python cx_postprocess/server.py` চালু করুন।');
+      }
+      return res.json();
+    }
+
+    async function autoFix() {
+      const box = document.getElementById('out-text');
+      if (!box.value.trim()) {
+        showToast('ঠিক করার জন্য আগে অনুবাদ করুন বা উইকিটেক্সট দিন।');
+        return;
+      }
+      try {
+        const res = await fetch('/autofix', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: box.value })
+        });
+        const data = await readJsonOrStale(res);
+        if (!data.ok) {
+          throw new Error(data.error || 'অটো-ফিক্স ব্যর্থ হয়েছে');
+        }
+        box.value = data.fixed;
+        showToast('🩹 সারণি ও সূত্রের তারিখ ঠিক করা হয়েছে।');
+        validateRules();
+      } catch (err) {
+        showToast('অটো-ফিক্স ব্যর্থ: ' + err.message);
+      }
+    }
+
     async function validateRules() {
       const text = document.getElementById('out-text').value;
       const panel = document.getElementById('validation-panel');
@@ -3236,7 +3267,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: text })
         });
-        const data = await res.json();
+        const data = await readJsonOrStale(res);
         if (!data.ok || !data.report) {
           throw new Error(data.error || 'যাচাই ব্যর্থ হয়েছে');
         }
@@ -3253,10 +3284,15 @@
       const foot = document.getElementById('validation-foot');
       const rules = report.rules || {};
       const checked = report.checked_rules || Object.keys(rules);
+      const citation = report.citation_dates || {};
+      const citationIssues = citation.issues || [];
 
-      if (report.valid) {
+      if (report.valid && !citationIssues.length) {
         summary.className = 'rule-check-summary';
         summary.textContent = '✅ যাচাইযোগ্য সব নিয়ম পাস করেছে।';
+      } else if (report.valid) {
+        summary.className = 'rule-check-summary bad';
+        summary.textContent = `⚠️ নিয়ম পাস করেছে, তবে সূত্রের তারিখে ${bnDigits(citationIssues.length)}টি সমস্যা আছে।`;
       } else {
         summary.className = 'rule-check-summary bad';
         summary.textContent = `⚠️ ${bnDigits(report.issue_count)}টি সমস্যা পাওয়া গেছে।`;
@@ -3275,10 +3311,97 @@
         </div>`;
       }).join('');
 
+      if (citationIssues.length) {
+        const dateIssues = citationIssues.map(item =>
+          `<div class="rule-issues">• ${escapeHtml(item.param)}${escapeHtml(item.value)} → প্রস্তাব: ${escapeHtml(item.suggestion)}</div>`
+        ).join('');
+        list.innerHTML += `<div class="rule-row bad">
+          <span class="rule-badge">⚠️</span>
+          <div class="rule-body">
+            <div class="rule-name">সূত্রের তারিখ (CS1)</div>
+            ${dateIssues}
+          </div>
+        </div>`;
+      }
+
       const unchecked = report.unchecked_rules || [];
       foot.textContent = unchecked.length
         ? `অর্থগত বিচারের বিষয়: নিয়ম ${unchecked.join(', ')}`
         : '';
+    }
+
+    // লাইভ উইকি যাচাই (টেমপ্লেট, বিষয়শ্রেণী, লিংক)
+    // ------------------------------------------------------------
+    async function verifyAgainstWiki() {
+      const text = document.getElementById('out-text').value;
+      const panel = document.getElementById('validation-panel');
+      const summary = document.getElementById('validation-summary');
+      const list = document.getElementById('validation-list');
+      const foot = document.getElementById('validation-foot');
+
+      if (!text.trim()) {
+        showToast('যাচাই করার জন্য আগে অনুবাদ করুন বা উইকিটেক্সট দিন।');
+        return;
+      }
+
+      panel.style.display = 'block';
+      summary.className = 'rule-check-summary';
+      summary.textContent = 'উইকিপিডিয়ার সাথে যাচাই চলছে...';
+      list.innerHTML = '';
+      foot.textContent = 'bn.wikipedia.org';
+
+      try {
+        const res = await fetch('/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text, lang: 'bn' })
+        });
+        const data = await readJsonOrStale(res);
+        if (!data.ok || !data.report) {
+          throw new Error(data.error || 'যাচাই ব্যর্থ হয়েছে');
+        }
+        renderWikiReport(data.report);
+      } catch (err) {
+        summary.className = 'rule-check-summary bad';
+        summary.textContent = 'উইকি যাচাই করা যায়নি: ' + err.message;
+      }
+    }
+
+    function renderWikiReport(report) {
+      const summary = document.getElementById('validation-summary');
+      const list = document.getElementById('validation-list');
+      const foot = document.getElementById('validation-foot');
+      const groups = [
+        ['templates', 'টেমপ্লেট'],
+        ['categories', 'বিষয়শ্রেণী'],
+        ['links', 'লিংক']
+      ];
+      const missingCount = groups.reduce(
+        (sum, [key]) => sum + ((report.missing || {})[key] || []).length, 0);
+
+      if (!missingCount) {
+        summary.className = 'rule-check-summary';
+        summary.textContent = '✅ ব্যবহৃত সব টেমপ্লেট, বিষয়শ্রেণী ও লিংক পাওয়া গেছে।';
+      } else {
+        summary.className = 'rule-check-summary bad';
+        summary.textContent = `⚠️ ${bnDigits(missingCount)}টি টেমপ্লেট/বিষয়শ্রেণী/লিংক পাওয়া যায়নি।`;
+      }
+
+      list.innerHTML = groups.map(([key, label]) => {
+        const items = (report[key] || []).filter(item => item.status === 'missing');
+        if (!items.length) return '';
+        const rows = items.map(item =>
+          `<div class="rule-issues">• ${escapeHtml(item.title)}</div>`).join('');
+        return `<div class="rule-row bad">
+          <span class="rule-badge">⚠️</span>
+          <div class="rule-body">
+            <div class="rule-name">অনুপস্থিত ${escapeHtml(label)}</div>
+            ${rows}
+          </div>
+        </div>`;
+      }).join('');
+
+      foot.textContent = `${report.lang || 'bn'}.wikipedia.org`;
     }
 
     // আউটপুট ভিউ স্যুইচিং: কোড বনাম লাইভ প্রাকদর্শন
@@ -3344,6 +3467,7 @@
           previewDiv.innerHTML = data.html;
           fixPreviewLinks(previewDiv);
           fixPreviewDigits(previewDiv);
+          balancePreviewTables(previewDiv);
           return;
         }
       } catch (e) {}
@@ -3368,6 +3492,7 @@
           previewDiv.innerHTML = data2.parse.text['*'];
           fixPreviewLinks(previewDiv);
           fixPreviewDigits(previewDiv);
+          balancePreviewTables(previewDiv);
           return;
         }
       } catch (e2) {}
@@ -3376,6 +3501,29 @@
     }
 
     // প্রাকদর্শনের দৃশ্যমান অঙ্ক বাংলায় (টেবিল/তারিখ/তথ্যছক)
+    // প্রাকদর্শনের টেবিলে কম ঘর থাকলে খালি ঘর যোগ করে গ্রিড সোজা করা।
+    // (পুরোনো সার্ভার/আগের খসড়াতেও ছক যেন ভাসা না দেখায়)
+    function balancePreviewTables(container) {
+      container.querySelectorAll('table.wikitable:not(.infobox)').forEach(table => {
+        const rows = Array.from(table.rows || []);
+        if (!rows.length) return;
+        // rowspan থাকলে সারি ইচ্ছাকৃতভাবে ছোট — সেখানে হাত দিই না
+        if (rows.some(row => Array.from(row.cells || []).some(cell => (cell.rowSpan || 1) > 1))) return;
+        const span = row => Array.from(row.cells || [])
+          .reduce((total, cell) => total + (cell.colSpan || 1), 0);
+        const columns = Math.max(...rows.map(span));
+        rows.forEach(row => {
+          let current = span(row);
+          while (current < columns) {
+            const cell = document.createElement('td');
+            cell.innerHTML = '&nbsp;';
+            row.appendChild(cell);
+            current += 1;
+          }
+        });
+      });
+    }
+
     function fixPreviewDigits(container) {
       const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
       const nodes = [];
@@ -3674,7 +3822,39 @@
       loadSavedOllamaConfig();
       loadSavedOpenRouterConfig();
       onEngineChange();
+      checkServerVersion();
     });
+
+    async function checkServerVersion() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        if (data.version !== '1.4.2') {
+          showStaleBanner();
+        }
+      } catch (err) {
+        // সার্ভার না থাকলে অন্য ত্রুটি আগেই দেখাবে
+      }
+    }
+
+    function showStaleBanner() {
+      if (document.getElementById('stale-server-banner')) return;
+      const banner = document.createElement('div');
+      banner.id = 'stale-server-banner';
+      banner.style.cssText = 'position:sticky;top:0;z-index:99999;background:#fef6e7;' +
+        'border-bottom:1px solid #fc3;padding:10px 44px 10px 16px;color:#733;' +
+        'font:14px/1.5 sans-serif;text-align:center;';
+      banner.innerHTML = '⚠️ সার্ভার পুরোনো কোড চালাচ্ছে — টার্মিনালে <b>Ctrl+C</b> ' +
+        'দিয়ে বন্ধ করে আবার <code>python app.py</code> চালু করুন, তারপর ' +
+        '<b>Ctrl+Shift+R</b> দিন।';
+      const close = document.createElement('button');
+      close.textContent = '✕';
+      close.style.cssText = 'position:absolute;right:10px;top:8px;border:0;' +
+        'background:transparent;font-size:16px;cursor:pointer;color:#733;';
+      close.onclick = () => banner.remove();
+      banner.appendChild(close);
+      document.body.prepend(banner);
+    }
   </script>
 </body>
 </html>

@@ -27,3 +27,9 @@ def test_validate_wikitext_helper():
     assert report['valid'] is False
     assert report['rules']['২']['ok'] is False
     assert 'rules' in report and 'checked_rules' in report
+
+
+def test_validate_wikitext_reports_citation_dates():
+    report = validate_wikitext('{{cite web|date=১৪ ফেব্রুয়ারি ২০১২}}')
+    assert report['citation_dates']['ok'] is False
+    assert report['citation_dates']['issues'][0]['suggestion'] == '2012-02-14'

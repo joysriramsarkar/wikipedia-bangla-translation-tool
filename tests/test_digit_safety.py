@@ -93,7 +93,9 @@ def test_hyphenated_template_keys_preserved():
     src = '{{cite|editor-last2=Kindaichi|date=2024}}'
     out = to_bengali_digits_safe(src)
     assert 'editor-last2=Kindaichi' in out
-    assert 'date=২০২৪' in out
+    # CS1 only understands machine-readable dates; Bengali digits here would
+    # make the citation render “তারিখ পরীক্ষা করুন”.
+    assert 'date=2024' in out
     repaired = fix_template_parameter_digits('|editor-last২ = Kindaichi')
     assert repaired == '|editor-last2 = Kindaichi'
 

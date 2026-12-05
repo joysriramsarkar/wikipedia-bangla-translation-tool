@@ -64,3 +64,51 @@ def test_translate_ai_success(monkeypatch):
     assert res.get_json()["ok"] is True
     assert res.get_json()["translated"] == "ওহে বিশ্ব"
 
+
+def test_fix_tables_route_pads_short_rows():
+    client = app.test_client()
+    src = (
+        '{| class="wikitable"\n'
+        '! ক !! খ !! গ\n'
+        '|-\n'
+        '| ১\n'
+        '| ২\n'
+        '|}'
+    )
+    response = client.post("/fix_tables", json={"text": src})
+    assert response.status_code == 200
+    fixed = response.get_json()["fixed"]
+    assert "| &nbsp;" in fixed
+
+
+def test_autofix_route_fixes_table_and_dates():
+    client = app.test_client()
+    src = ('{| class="wikitable"\n! ক !! খ\n|-\n| ১\n|}\n'
+           '<ref>{{cite web|date=October 21, ২০১৪}}</ref>')
+    response = client.post("/autofix", json={"text": src})
+    assert response.status_code == 200
+    fixed = response.get_json()["fixed"]
+    assert "| &nbsp;" in fixed
+    assert "date=2014-10-21" in fixed
+
+
+def test_verify_route(monkeypatch):
+    import scripts.wiki_check as wiki_check
+
+    monkeypatch.setattr(
+        wiki_check, "verify_page",
+        lambda text, lang="bn": {
+            "ok": True, "lang": lang, "templates": [], "categories": [], "links": [],
+            "missing": {"templates": [], "categories": [], "links": []},
+            "summary": {
+                "templates": {"total": 0, "existing": 0, "missing": 0},
+                "categories": {"total": 0, "existing": 0, "missing": 0},
+                "links": {"total": 0, "existing": 0, "missing": 0},
+            },
+        },
+    )
+    client = app.test_client()
+    response = client.post("/verify", json={"text": "[[ঢাকা]]", "lang": "bn"})
+    assert response.status_code == 200
+    assert response.get_json()["report"]["ok"] is True
+

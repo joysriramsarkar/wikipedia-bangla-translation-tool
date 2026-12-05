@@ -180,6 +180,12 @@ def to_bengali_digits_safe(text):
     """দৃশ্যমান অঙ্ক বাংলায়; সূত্রের তারিখ, URL, ফাইলনাম, coord, ISBN/DOI অক্ষত।"""
     if not text:
         return text
+    try:
+        from common.citation_utils import normalize_citation_dates
+    except ImportError:  # pragma: no cover - package fallback
+        normalize_citation_dates = lambda value: value
+    # CS1-এ ভাঙা বাংলা/মিশ্র তারিখ আগে যন্ত্রপাঠ্য রূপে আনি; তারপর মাস্কিং।
+    text = normalize_citation_dates(text)
     masked, saved = protect_machine_spans(text)
     converted = _to_bengali_digits_safe(masked)
     restored = restore_spans(converted, saved)

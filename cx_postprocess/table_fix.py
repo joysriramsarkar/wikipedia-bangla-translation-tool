@@ -17,6 +17,11 @@
 import re
 from .bn_digits_safe import to_bengali_digits_safe
 
+try:
+    from common.wikitext_utils import _split_cells
+except ImportError:  # pragma: no cover - package fallback
+    from wikitext_utils import _split_cells
+
 _ATTR_PATS = [
     r'rowspan\s*=\s*["\']?\d+["\']?',
     r'colspan\s*=\s*["\']?\d+["\']?',
@@ -50,16 +55,99 @@ def _restore_attrs(block: str, saved: list[str]) -> str:
     return s
 
 
+def _cell_span(cell: str) -> tuple[int, int]:
+    """একটি ঘরের (colspan, rowspan); ডিফল্ট (১, ১)।"""
+    colspan = re.search(r'colspan\s*=\s*["\']?(\d+)', cell, re.IGNORECASE)
+    rowspan = re.search(r'rowspan\s*=\s*["\']?(\d+)', cell, re.IGNORECASE)
+    return (
+        int(colspan.group(1)) if colspan else 1,
+        int(rowspan.group(1)) if rowspan else 1,
+    )
+
+
+def balance_table_columns(block: str) -> str:
+    """হেডারের তুলনায় কম ঘর থাকলে সারির শেষে ``&nbsp;`` ঘর যোগ করে।
+
+    ``rowspan``/``colspan`` হিসাব করা হয়: আগের সারির rowspan যে কলাম দখল
+    করে আছে সেগুলো এই সারির বৈধ ঘর। তাই রেপার্টরি-ধরনের সারণিতে ভুল প্যাড
+    হয় না, আবার সত্যিই বাদ পড়া ঘর (যেমন টীকা) পূরণ হয়ে যায়।
+    """
+    if not block:
+        return block
+
+    lines = block.split('\n')
+
+    header_cols = 0
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith('|-') or stripped.startswith('|}'):
+            break
+        if stripped.startswith('!'):
+            header_cols += sum(
+                _cell_span(cell)[0] for cell in _split_cells(stripped[1:], '!!')
+            )
+
+    if header_cols < 1:
+        return block
+
+    out: list[str] = []
+    row_cells: list[str] = []
+    occupied: dict[int, int] = {}
+    row_index = 0
+
+    def flush_row() -> None:
+        nonlocal row_cells, row_index
+        if not row_cells:
+            return
+        row_index += 1
+        covered = {col for col, expiry in occupied.items() if expiry >= row_index}
+        for col in [c for c, expiry in occupied.items() if expiry < row_index]:
+            del occupied[col]
+
+        column = 0
+        for cell in row_cells:
+            while column in covered:
+                column += 1
+            colspan, rowspan = _cell_span(cell)
+            for offset in range(colspan):
+                covered.add(column + offset)
+                if rowspan > 1:
+                    occupied[column + offset] = row_index + rowspan - 1
+            column += colspan
+
+        missing = header_cols - len(covered)
+        if missing > 0:
+            out.extend(['| &nbsp;'] * missing)
+        row_cells = []
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith('|-') or stripped.startswith('|}'):
+            flush_row()
+        elif stripped.startswith('|+'):
+            pass
+        elif stripped.startswith('|'):
+            row_cells.extend(_split_cells(stripped[1:], '||'))
+        out.append(line)
+
+    flush_row()
+    return '\n'.join(out)
+
+
 def fix_table_block(block: str) -> str:
     """একটা `{| … |}` ব্লকের গঠন + সংখ্যা ঠিক করা।"""
-    s, saved = _protect_attrs(block)
-    # 1. `|-` পৃথক লাইনে (`| cell|-` → `| cell\n|-`)
-    s = re.sub(r"[ \t]*\|\-[ \t]*", "\n|-\n", s)
+    # 1. `|-` পৃথক লাইনে (`| cell|-` → `| cell\n|-`), নাহলে সারি গোনা যায় না
+    s = re.sub(r"[ \t]*\|-[ \t]*\n?", "|-\n", block)
+    s = re.sub(r"(?<!\n)\|-\n", "\n|-\n", s)
+    s = re.sub(r"(\|-)\n{2,}", r"\1\n", s)
     s = re.sub(r"\n{3,}", "\n\n", s)
-    # 2. সম্পূর্ণ খালি ঘর: `||` / `||\n` → `|| &nbsp;`
+    # 2. সারির ঘরসংখ্যা হেডারের সমান করা (colspan/rowspan থাকলে নয়)
+    s = balance_table_columns(s)
+    s, saved = _protect_attrs(s)
+    # 3. সম্পূর্ণ খালি ঘর: `||` / `||\n` → `|| &nbsp;`
     s = re.sub(r"\|\|[ \t]*(\n|\|\-|$)", r"|| &nbsp; \1", s)
     s = re.sub(r"^\|[ \t]*$", "| &nbsp;", s, flags=re.MULTILINE)
-    # 3. ঘরের দৃশ্যমান সংখ্যা বাংলা (অ্যাট্রিবিউট সুরক্ষিত আছে)
+    # 4. ঘরের দৃশ্যমান সংখ্যা বাংলা (অ্যাট্রিবিউট সুরক্ষিত আছে)
     s = to_bengali_digits_safe(s)
     s = _restore_attrs(s, saved)
     return s

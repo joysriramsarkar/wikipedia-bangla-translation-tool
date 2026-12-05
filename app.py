@@ -121,7 +121,7 @@ def _save_drafts(drafts):
 
 @app.get("/health")
 def health():
-    return jsonify({"ok": True, "service": "cx-bn-fix", "runtime": "wsgi"})
+    return jsonify({"ok": True, "service": "cx-bn-fix", "runtime": "wsgi", "version": "1.4.2"})
 
 
 @app.post("/fix")
@@ -280,6 +280,45 @@ def validate():
         return jsonify({"ok": False, "error": str(exc)}), 500
 
 
+@app.post("/verify")
+def verify():
+    """লাইভ উইকিপিডিয়া API দিয়ে টেমপ্লেট/বিষয়শ্রেণী/লিংক যাচাই।"""
+    data = _json_request()
+    text = data.get("text", "")
+    lang = str(data.get("lang") or "bn")
+    if not isinstance(text, str) or not text.strip():
+        return jsonify({"ok": False, "error": "যাচাইয়ের জন্য কোনো উইকিটেক্সট পাওয়া যায়নি।"}), 400
+    try:
+        from scripts.wiki_check import verify_page
+        return jsonify({"ok": True, "report": verify_page(text, lang=lang)})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
+@app.post("/fix_tables")
+def fix_tables_route():
+    """কেবল সারণির ঘরসংখ্যা ঠিক করে (টেবিল প্যাডিং)।"""
+    data = _json_request()
+    text = data.get("text", "")
+    if not isinstance(text, str) or not text.strip():
+        return jsonify({"ok": False, "error": "ঠিক করার জন্য কোনো উইকিটেক্সট পাওয়া যায়নি।"}), 400
+    from cx_postprocess.table_fix import fix_tables
+    return jsonify({"ok": True, "fixed": fix_tables(text)})
+
+
+@app.post("/autofix")
+def autofix():
+    """সারণি প্যাডিং + CS1 তারিখ + নুক্তা — পুনরায় অনুবাদ ছাড়াই।"""
+    data = _json_request()
+    text = data.get("text", "")
+    if not isinstance(text, str) or not text.strip():
+        return jsonify({"ok": False, "error": "ঠিক করার জন্য কোনো উইকিটেক্সট পাওয়া যায়নি।"}), 400
+    from cx_postprocess.table_fix import fix_tables
+    from common.bengali_utils import normalize_nukta_chars, to_bengali_digits_safe
+    fixed = to_bengali_digits_safe(fix_tables(text))
+    return jsonify({"ok": True, "fixed": normalize_nukta_chars(fixed)})
+
+
 @app.get("/fetch")
 def fetch():
     lang = request.args.get("lang", "en")
@@ -413,6 +452,8 @@ def preview():
     title = data.get("title", "খসড়া:নিবন্ধ")
     if not isinstance(wikitext, str) or not wikitext.strip():
         return jsonify({"ok": True, "html": "<p><em>প্রাকদর্শনের জন্য কোনো উইকিটেক্সট পাওয়া যায়নি।</em></p>"})
+    from cx_postprocess.table_fix import fix_tables
+    wikitext = fix_tables(wikitext)
     payload = urllib.parse.urlencode({
         "action": "parse", "text": wikitext, "title": title,
         "prop": "text", "contentmodel": "wikitext",

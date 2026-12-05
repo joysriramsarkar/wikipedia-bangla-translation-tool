@@ -336,11 +336,24 @@ class WikipediaTranslator:
                   text, flags=re.I) else None)
 
         checked = set(rules)
+
+        # সূত্রের তারিখ: CS1 কেবল যন্ত্রপাঠ্য তারিখ বোঝে। বাংলা তারিখ বা
+        # ``YYYY-MM`` থাকলে CS1 লাল “তারিখ পরীক্ষা করুন” ত্রুটি দেখায়।
+        try:
+            from common.citation_utils import find_citation_date_issues
+            citation_issues = find_citation_date_issues(text)
+        except Exception:
+            citation_issues = []
+
         return {
             'valid': len(issues) == 0,
             'issue_count': len(issues),
             'issues': issues,
             'rules': rules,
+            'citation_dates': {
+                'ok': not citation_issues,
+                'issues': citation_issues,
+            },
             'checked_rules': [r for r in RULE_TITLES if r in checked],
             'unchecked_rules': [r for r in RULE_TITLES if r not in checked],
             'table_report': table_report,
