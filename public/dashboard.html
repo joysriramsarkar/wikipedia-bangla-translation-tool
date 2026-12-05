@@ -597,6 +597,23 @@
     .wiki-preview-box a:hover {
       text-decoration: underline;
     }
+    /* বাংলা উইকিপিডিয়ায় অনস্তিত্বপূর্ণ পাতা/টেমপ্লেট লাল দেখায় */
+    .wiki-preview-box a.new,
+    .wiki-preview-box a.new:visited {
+      color: var(--mw-link-red) !important;
+    }
+    /* <ol> মার্কার ব্রাউজার নিজে আঁকে, তাই টেক্সট-নোড রূপান্তরে ধরা পড়ে না। */
+    @counter-style bengali-num {
+      system: numeric;
+      symbols: "০" "১" "২" "৩" "৪" "৫" "৬" "৭" "৮" "৯";
+    }
+    .wiki-preview-box ol {
+      list-style-type: bengali-num;
+      list-style-type: bengali;
+    }
+    .wiki-preview-box ol ol {
+      list-style-type: bengali-num;
+    }
     .wiki-preview-box .infobox {
       border: 1px solid var(--mw-border);
       border-spacing: 3px;
@@ -629,6 +646,27 @@
       padding-left: 1.6em;
       margin-bottom: 0.5em;
       color: var(--mw-text-muted);
+    }
+
+    .mw-btn.saved-flash {
+      background: var(--mw-success) !important;
+      border-color: var(--mw-success) !important;
+      color: #fff !important;
+      box-shadow: 0 0 0 3px rgba(20, 134, 109, 0.18);
+    }
+    .draft-save-status {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mw-success);
+      line-height: 1.45;
+    }
+    .draft-save-status.error {
+      color: var(--mw-link-red);
+    }
+    .draft-save-status a {
+      color: inherit;
+      text-decoration: underline;
+      cursor: pointer;
     }
 
     /* সম্পাদনা অপশন ও অ্যাকশন বার */
@@ -743,6 +781,16 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+    }
+    .badge-local {
+      background: #eaf3ff;
+      color: #2a4b8d;
+      border: 1px solid #3366cc;
+      padding: 2px 7px;
+      border-radius: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-left: 6px;
     }
 
     /* ফুটার */
@@ -925,7 +973,7 @@
                      style="padding: 5px 8px; font-size: 12.5px; border: 1px solid #cbd5e1; border-radius: 4px; width: 175px;"
                      onchange="saveGeminiKey()" oninput="updateGeminiKeyStatus(!!this.value.trim())">
               <button type="button" class="mw-btn" onclick="toggleGeminiKeyVisibility()" title="কী দেখুন/লুকান" style="padding: 4px 8px; font-size: 11px;">👁️</button>
-              <button type="button" class="mw-btn mw-btn-success" onclick="saveGeminiKey()" style="padding: 4px 10px; font-size: 12px;">সংরক্ষণ</button>
+              <button type="button" class="mw-btn mw-btn-success" onclick="saveGeminiKey(this)" style="padding: 4px 10px; font-size: 12px;">সংরক্ষণ</button>
               <span id="gemini-key-status" style="font-size: 12px; font-weight: 600;"></span>
               <a href="https://aistudio.google.com/app/apikey" target="_blank" style="font-size: 12px; color: var(--mw-link); text-decoration: underline;" title="Google AI Studio থেকে সম্পূর্ণ বিনামূল্যে ১ ক্লিকে API Key তৈরি করুন">ফ্রি API Key নিন ↗</a>
             </div>
@@ -950,7 +998,7 @@
               <input type="password" id="ollama-api-key" placeholder="ক্লাউডে আবশ্যক"
                      style="padding: 5px 8px; font-size: 12.5px; border: 1px solid #cbd5e1; border-radius: 4px; width: 150px;"
                      onchange="saveOllamaConfig()" oninput="updateOllamaStatus(document.getElementById('ollama-mode')?.value || 'local')">
-              <button type="button" class="mw-btn mw-btn-success" onclick="saveOllamaConfig()" style="padding: 4px 10px; font-size: 12px;">সংরক্ষণ</button>
+              <button type="button" class="mw-btn mw-btn-success" onclick="saveOllamaConfig(this)" style="padding: 4px 10px; font-size: 12px;">সংরক্ষণ</button>
               <span id="ollama-config-status" style="font-size: 12px; font-weight: 600;"></span>
               <span id="ollama-config-hint" style="font-size: 11.5px; color: #64748b;">লোকাল Ollama চালু থাকলে (<code>ollama serve</code>) কী ছাড়াই কাজ করবে।</span>
               <a id="ollama-cloud-key-link" href="https://ollama.com/settings/keys" target="_blank" style="display: none; font-size: 12px; color: var(--mw-link); text-decoration: underline;">ক্লাউড API Key নিন ↗</a>
@@ -968,7 +1016,7 @@
                      style="padding: 5px 8px; font-size: 12.5px; border: 1px solid #cbd5e1; border-radius: 4px; width: 165px;"
                      onchange="saveOpenRouterConfig()">
               <button type="button" class="mw-btn" onclick="toggleOpenRouterKeyVisibility()" title="কী দেখুন/লুকান" style="padding: 4px 8px; font-size: 11px;">👁️</button>
-              <button type="button" class="mw-btn mw-btn-success" onclick="saveOpenRouterConfig()" style="padding: 4px 10px; font-size: 12px;">সংরক্ষণ</button>
+              <button type="button" class="mw-btn mw-btn-success" onclick="saveOpenRouterConfig(this)" style="padding: 4px 10px; font-size: 12px;">সংরক্ষণ</button>
               <span id="openrouter-key-status" style="font-size: 12px; font-weight: 600;"></span>
               <a href="https://openrouter.ai/keys" target="_blank" style="font-size: 12px; color: var(--mw-link); text-decoration: underline;">API Key নিন ↗</a>
             </div>
@@ -1081,11 +1129,12 @@
 
             <!-- উইকিপিডিয়া প্রকাশনা ও খসড়া অপশন বার -->
             <div class="mw-edit-options">
-              <div style="display: flex; gap: 8px; align-items: center;">
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                 <button type="button" class="mw-btn" onclick="togglePreviewBtn()">👁️ প্রাকদর্শন দেখুন</button>
                 <button type="button" class="mw-btn" onclick="validateRules()">✅ নীতিমালা যাচাই</button>
                 <button type="button" class="mw-btn" onclick="copyOutput()">📋 কোড কপি</button>
-                <button type="button" class="mw-btn" onclick="saveAsDraft()">💾 খসড়া ট্র্যাকিং</button>
+                <button type="button" id="btn-save-draft" class="mw-btn" onclick="saveAsDraft()">💾 খসড়া সংরক্ষণ</button>
+                <span id="draft-save-status" class="draft-save-status" role="status" aria-live="polite"></span>
               </div>
               <button type="button" id="btn-open-draft-form" class="mw-btn mw-btn-progressive" onclick="sendToWikipediaDraft()">
                 🚀 উইকিপিডিয়া খসড়ায় পাঠান ও খুলুন ↗
@@ -1163,6 +1212,21 @@
       toast.textContent = msg;
       toast.style.display = 'block';
       setTimeout(() => { toast.style.display = 'none'; }, 4000);
+    }
+
+    // “সংরক্ষণ” বোতামে তাৎক্ষণিক দৃশ্যমান প্রতিক্রিয়া
+    function flashSavedButton(button, label = '✓ সংরক্ষিত') {
+      if (!button) return;
+      if (!button.dataset.originalLabel) {
+        button.dataset.originalLabel = button.textContent;
+      }
+      button.textContent = label;
+      button.classList.add('saved-flash');
+      clearTimeout(button._savedFlashTimer);
+      button._savedFlashTimer = setTimeout(() => {
+        button.textContent = button.dataset.originalLabel;
+        button.classList.remove('saved-flash');
+      }, 2000);
     }
 
     function switchTab(tab) {
@@ -1692,17 +1756,19 @@
       }
     }
 
-    function saveGeminiKey() {
+    function saveGeminiKey(button = null) {
       const input = document.getElementById('gemini-api-key');
       const val = (input?.value || '').trim();
       if (val) {
         localStorage.setItem('wikitool_gemini_api_key', val);
         updateGeminiKeyStatus(true);
         showToast('Gemini API Key সফলভাবে সংরক্ষিত হয়েছে ✓');
+        flashSavedButton(button, '✓ সংরক্ষিত');
       } else {
         localStorage.removeItem('wikitool_gemini_api_key');
         updateGeminiKeyStatus(false);
         showToast('Gemini API Key মুছে ফেলা হয়েছে।');
+        flashSavedButton(button, 'মুছে ফেলা হয়েছে');
       }
     }
 
@@ -1792,7 +1858,7 @@
       }
     }
 
-    function saveOllamaConfig() {
+    function saveOllamaConfig(button = null) {
       const mode = document.getElementById('ollama-mode')?.value || 'local';
       const defaultUrl = mode === 'cloud' ? OLLAMA_CLOUD_URL : OLLAMA_LOCAL_URL;
       const defaultModel = mode === 'cloud' ? OLLAMA_CLOUD_MODEL : OLLAMA_LOCAL_MODEL;
@@ -1807,8 +1873,10 @@
       updateOllamaStatus(mode);
       if (mode === 'cloud' && !key) {
         showToast('⚠️ Ollama Cloud ব্যবহার করতে API Key দিন।');
+        flashSavedButton(button, '⚠️ কী প্রয়োজন');
       } else {
         showToast(mode === 'cloud' ? 'Ollama Cloud কনফিগ সংরক্ষিত হয়েছে ✓' : 'Ollama লোকাল কনফিগ সংরক্ষিত হয়েছে ✓');
+        flashSavedButton(button, '✓ সংরক্ষিত');
       }
     }
 
@@ -1823,7 +1891,7 @@
       updateOpenRouterStatus(!!key);
     }
 
-    function saveOpenRouterConfig() {
+    function saveOpenRouterConfig(button = null) {
       const key = (document.getElementById('openrouter-api-key')?.value || '').trim();
       const model = (document.getElementById('openrouter-model')?.value || 'openai/gpt-4o-mini').trim() || 'openai/gpt-4o-mini';
       if (key) localStorage.setItem('wikitool_openrouter_api_key', key);
@@ -1831,6 +1899,7 @@
       localStorage.setItem('wikitool_openrouter_model', model);
       updateOpenRouterStatus(!!key);
       showToast(key ? 'OpenRouter কনফিগ সংরক্ষিত হয়েছে ✓' : 'OpenRouter API Key মুছে ফেলা হয়েছে।');
+      flashSavedButton(button, key ? '✓ সংরক্ষিত' : 'মুছে ফেলা হয়েছে');
     }
 
     function toggleOpenRouterKeyVisibility() {
@@ -2229,7 +2298,66 @@
       for (let i = store.length - 1; i >= 0; i--) {
         text = text.replace('\uE000' + String.fromCharCode(0xE100 + i) + '\uE001', store[i]);
       }
-      return text;
+      return repairMachineTemplateDigitsClient(text);
+    }
+
+    const MACHINE_TEMPLATE_NAMES_CLIENT = new Set([
+      'rating', 'মূল্যায়ন', 'convert', 'cvt', 'রূপান্তর',
+      'birth date', 'birth date and age', 'death date', 'death date and age',
+      'start date', 'end date', 'math', 'math2', 'score', 'fraction', 'frac',
+      'percentage', 'nts', 'ntsh', 'formatnum',
+      '#expr', '#ifexpr', '#time', '#timel'
+    ]);
+    const BN_TO_ASCII_CLIENT = {
+      '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+      '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9'
+    };
+
+    function toAsciiDigitsClient(value) {
+      return String(value).replace(/[০-৯]/g, d => BN_TO_ASCII_CLIENT[d]);
+    }
+
+    // {{Rating|4|5}}, {{convert|5|km}} ইত্যাদির সংখ্যা বাংলা হলে #expr ভেঙে
+    // “এক্সপ্রেশন ত্রুটি” দেখায় — টেমপ্লেটের যন্ত্রপাঠ্য সংখ্যা ASCII-ই রাখি।
+    function repairMachineTemplateDigitsClient(text) {
+      if (!text || text.indexOf('{{') === -1) return text;
+      return text.replace(/\{\{([^{}]*)\}\}/g, (whole, inner) => {
+        let name = (inner.trim().split('|')[0] || '').trim().toLowerCase();
+        if (name.startsWith('#')) name = name.split(':')[0];
+        if (MACHINE_TEMPLATE_NAMES_CLIENT.has(name)) {
+          return toAsciiDigitsClient(whole);
+        }
+        let out = whole.replace(
+          /(\|\s*(?:id|score|rating|rev\d+score|rev\d+_score|zoom|frame-[a-z-]+|marker-size|marksize|latd|latm|lats|lat_deg|lat_min|lat_sec|longd|longm|longs|lon_deg|lon_min|lon_sec|lat|lon)\s*=\s*)([^|}\n]*)/gi,
+          (m, prefix, value) => prefix + toAsciiDigitsClient(value)
+        );
+        out = out.replace(
+          /(\|\s*)([০-৯]+(?:\.[০-৯]+)?)(\s*(?=\||\}\}))/g,
+          (m, prefix, value, suffix) => prefix + toAsciiDigitsClient(value) + suffix
+        );
+        return out;
+      });
+    }
+
+    // যন্ত্র অনুবাদে সৃষ্ট “উদ্ধৃতি/বন্ধনীর ভেতরের অতিরিক্ত স্পেস” পরিষ্কার করে।
+    function normalizeSpacingClient(text) {
+      if (!text) return text;
+      const cleanNode = (node) => {
+        node = node.replace(/"([^"\n]{1,400})"/g,
+          (m, body) => '"' + body.replace(/^[ \t]+|[ \t]+$/g, '') + '"');
+        node = node.replace(/“([^”\n]{1,400})”/g,
+          (m, body) => '“' + body.replace(/^[ \t]+|[ \t]+$/g, '') + '”');
+        node = node.replace(/\([ \t]+([^()\n]{1,400}?)[ \t]+\)/g,
+          (m, body) => '(' + body.replace(/^[ \t]+|[ \t]+$/g, '') + ')');
+        node = node.replace(/('{2,5})([^'\n]+?)('{2,5})/g,
+          (m, lead, body, tail) => lead + body.replace(/^[ \t]+|[ \t]+$/g, '') + tail);
+        return node;
+      };
+      let out = text.replace(/(<[^>]*>)|([^<]+)/g,
+        (m, tag, node) => tag ? tag : cleanNode(node));
+      out = out.replace(/(<small>)[ \t]+/gi, '$1');
+      out = out.replace(/[ \t]+(<\/small>)/gi, '$1');
+      return out;
     }
 
     function isTemplateWikitextClient(text, title = '') {
@@ -2707,7 +2835,8 @@
         (match, group) => 'শাসনকাল: ' + toBnDigitsSafeClient(group));
       s = s.replace(/\b(km|কিমি)[²2]\b/gi, 'বর্গকিমি').replace(/\b(m|মি)[²2]\b/gi, 'বর্গমি');
       s = s.replace(/\b(km|কিমি)[³3]\b/gi, 'ঘনকিমি').replace(/\b(m|মি)[³3]\b/gi, 'ঘনমি');
-      return toBnDigitsSafeClient(s);
+      s = s.replace(/^(={1,6})\s*(?:ঢাক|ট্রাক)\s+তালিকা\s*(={1,6})$/gm, '$1 ট্র্যাক তালিকা $2');
+      return normalizeSpacingClient(toBnDigitsSafeClient(s));
     }
 
     async function clientSideWikitextTranslate(wikitext, sl, tl, useAi = false, aiConfig = null) {
@@ -2912,10 +3041,19 @@
     }
 
     // ইংরেজি উপভাষা ও রক্ষণাবেক্ষণ টেমপ্লেট বর্জন এবং তথ্যছক প্রমিতকরণ
+    const STUB_MAP_CLIENT = {
+      'childrens-album-stub': 'সঙ্গীত-অসম্পূর্ণ',
+      'disney-stub': 'ডিজনি-অসম্পূর্ণ'
+    };
+
     function cleanEnglishMaintenanceTemplates(str) {
       if (!str) return str;
       str = str.replace(/\{\{\s*(?:(?:Template|টেমপ্লেট)\s*:\s*)?[Ss]hort description\s*(?:\|[^}]*)?\}\}\s*\n?/gi, '');
       str = str.replace(/\{\{\s*(?:(?:Template|টেমপ্লেট)\s*:\s*)?(?:Use\s+[^|}]*?(?:English|spelling|dates)|Engvar[A-Za-z]*|[^|}]*?(?:ব্রিটিশ|আমেরিকান|ভারতীয়|অস্ট্রেলীয়)\s+ইংরেজি\s*(?:ব্যবহার)?)\s*(?:\|[^}]*)?\}\}\s*\n?/gi, '');
+      str = str.replace(/\{\{\s*(?:(?:Template|টেমপ্লেট)\s*:\s*)?([A-Za-z][A-Za-z0-9 _-]*-stub)\s*\}\}\s*\n?/gi, (m, name) => {
+        const bn = STUB_MAP_CLIENT[name.trim().toLowerCase()];
+        return bn ? `{{${bn}}}\n` : '';
+      });
       // তথ্যবক্ত, তথ্যবক্স, তথ্যবাক্স, ইনফোবক্স পরিহার করে প্রমিত 'তথ্যছক'-এ রূপান্তর
       str = str.replace(/\{\{\s*(?:[Ii]nfobox|তথ্যছক)\s+building\b/gi, '{{তথ্যছক ভবন');
       str = str.replace(/\{\{\s*তথ্যবক্ত\s+ভবন\b/g, '{{তথ্যছক ভবন');
@@ -3252,8 +3390,13 @@
 
       const links = container.querySelectorAll('a');
       links.forEach(a => {
-        const href = a.getAttribute('href');
-        if (href && href.startsWith('/')) {
+        const href = a.getAttribute('href') || '';
+        // কিছু পার্স আউটপুটে class="new" না থাকলেও redlink=1 থাকে —
+        // বাংলা উইকিতে না থাকা টেমপ্লেট/পাতা যেন লাল দেখায়।
+        if (/redlink=1|action=edit/.test(href)) {
+          a.classList.add('new');
+        }
+        if (href.startsWith('/')) {
           a.setAttribute('href', 'https://bn.wikipedia.org' + href);
           a.setAttribute('target', '_blank');
           a.setAttribute('rel', 'noopener noreferrer');
@@ -3276,25 +3419,93 @@
       showToast('ক্লিপবোর্ডে কপি করা হয়েছে ✓');
     }
 
+    const DRAFT_CACHE_KEY = 'wikitool_draft_cache';
+
+    function getLocalDrafts() {
+      try {
+        const raw = localStorage.getItem(DRAFT_CACHE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function cacheLocalDraft(draft) {
+      try {
+        const drafts = getLocalDrafts().filter(d => d.title !== draft.title);
+        drafts.unshift(draft);
+        localStorage.setItem(DRAFT_CACHE_KEY, JSON.stringify(drafts.slice(0, 50)));
+      } catch (e) {}
+    }
+
+    function setDraftSaveStatus(message, isError = false, linkToDrafts = false) {
+      const el = document.getElementById('draft-save-status');
+      if (!el) return;
+      el.classList.toggle('error', !!isError);
+      if (linkToDrafts) {
+        el.innerHTML = `${escapeHtml(message)} <a onclick="switchTab('drafts')">খসড়া ট্র্যাকার দেখুন</a>`;
+      } else {
+        el.textContent = message;
+      }
+    }
+
     async function saveAsDraft() {
       const rawTitle = document.getElementById('target-title').value.trim() || document.getElementById('article-query').value.trim() || 'শিরোনামহীন_নিবন্ধ';
       const cleanTitle = rawTitle.replace(/^খসড়া:/, '').replace(/_/g, ' ').trim();
       const fullDraftTitle = 'খসড়া:' + cleanTitle;
+      const draft = {
+        title: fullDraftTitle,
+        main_title: cleanTitle,
+        created_at: new Date().toISOString()
+      };
 
+      const btn = document.getElementById('btn-save-draft');
+      const originalLabel = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ সংরক্ষণ হচ্ছে...';
+      }
+      setDraftSaveStatus('সংরক্ষণ হচ্ছে...');
+
+      let apiOk = false;
+      let apiError = '';
       try {
-        await fetch('/drafts', {
+        const res = await fetch('/drafts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: fullDraftTitle,
-            main_title: cleanTitle,
-            created_at: new Date().toISOString()
-          })
+          body: JSON.stringify(draft)
         });
-        showToast(`'${fullDraftTitle}' খসড়া হিসেবে ট্র্যাকিং শুরু হয়েছে ✓`);
+        let data = {};
+        try { data = await res.json(); } catch (e) {}
+        if (res.ok && data.ok) {
+          apiOk = true;
+        } else {
+          apiError = data.error || `HTTP ${res.status}`;
+        }
       } catch (err) {
-        showToast('খসড়া সংরক্ষণ ত্রুটি!');
+        apiError = err.message || 'নেটওয়ার্ক ত্রুটি';
       }
+
+      // সার্ভার ব্যর্থ হলেও ব্রাউজারে রাখি, যাতে ব্যবহারকারী ফলাফল সঙ্গে সঙ্গে দেখতে পান।
+      cacheLocalDraft(draft);
+
+      if (apiOk) {
+        setDraftSaveStatus(`✓ '${fullDraftTitle}' সংরক্ষিত হয়েছে।`, false, true);
+        showToast(`'${fullDraftTitle}' খসড়া সংরক্ষণ ও ট্র্যাকিং শুরু হয়েছে ✓`);
+      } else {
+        setDraftSaveStatus(
+          `⚠️ সার্ভারে সংরক্ষণ ব্যর্থ${apiError ? ` (${apiError})` : ''}; এই ব্রাউজারে সংরক্ষিত আছে।`,
+          true, true
+        );
+        showToast('⚠️ সার্ভারে সংরক্ষণ ব্যর্থ; লোকাল কপি রাখা হয়েছে।');
+      }
+
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+      await loadDrafts();
     }
 
     // উইকিপিডিয়া খসড়ায় সরাসরি অনূদিত টেক্সট ও প্রাকদর্শনসহ পাঠানো
@@ -3308,6 +3519,11 @@
       const rawTitle = document.getElementById('target-title').value.trim() || document.getElementById('article-query').value.trim() || 'শিরোনামহীন_নিবন্ধ';
       const cleanTitle = rawTitle.replace(/^খসড়া:/, '').replace(/_/g, ' ').trim();
       const fullDraftTitle = 'খসড়া:' + cleanTitle;
+      const draft = {
+        title: fullDraftTitle,
+        main_title: cleanTitle,
+        created_at: new Date().toISOString()
+      };
 
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3320,17 +3536,24 @@
         localStorage.setItem('wiki_draft_title', fullDraftTitle);
       } catch (e) {}
 
+      let apiOk = false;
       try {
-        await fetch('/drafts', {
+        const res = await fetch('/drafts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: fullDraftTitle,
-            main_title: cleanTitle,
-            created_at: new Date().toISOString()
-          })
+          body: JSON.stringify(draft)
         });
+        let data = {};
+        try { data = await res.json(); } catch (e) {}
+        apiOk = res.ok && !!data.ok;
       } catch (e) {}
+      cacheLocalDraft(draft);
+      setDraftSaveStatus(
+        apiOk
+          ? `✓ '${fullDraftTitle}' ট্র্যাকারেও সংরক্ষিত হয়েছে।`
+          : `⚠️ ট্র্যাকার সার্ভারে সংরক্ষণ হয়নি; এই ব্রাউজারে রাখা হয়েছে।`,
+        !apiOk, true
+      );
 
       const form = document.createElement('form');
       form.method = 'POST';
@@ -3365,10 +3588,30 @@
     async function loadDrafts() {
       const tbody = document.getElementById('drafts-list');
       tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">লোড হচ্ছে...</td></tr>';
+
+      let serverDrafts = [];
       try {
         const res = await fetch('/drafts');
-        const drafts = await res.json();
-        if (!drafts || drafts.length === 0) {
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) serverDrafts = data;
+        }
+      } catch (e) {}
+
+      // Vercel-এর মতো এফেমেরাল হোস্টে সার্ভার তালিকা হারিয়ে গেলেও
+      // ব্রাউজার-ক্যাশে সংরক্ষিত খসড়াগুলো যেন দেখা যায়।
+      const localDrafts = getLocalDrafts();
+      const byTitle = new Map();
+      serverDrafts.forEach(d => { if (d && d.title) byTitle.set(d.title, d); });
+      localDrafts.forEach(d => {
+        if (d && d.title && !byTitle.has(d.title)) byTitle.set(d.title, { ...d, _localOnly: true });
+      });
+      const drafts = [...byTitle.values()].sort(
+        (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      );
+
+      try {
+        if (drafts.length === 0) {
           tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:32px; color:var(--mw-text-muted);">এখনো কোনো খসড়া নিবন্ধ সংরক্ষণ করা হয়নি।</td></tr>';
           return;
         }
@@ -3401,7 +3644,7 @@
 
           return `
             <tr>
-              <td><b><a href="${viewUrl}" target="_blank" style="color:var(--mw-link); text-decoration:none;">${d.title}</a></b></td>
+              <td><b><a href="${viewUrl}" target="_blank" style="color:var(--mw-link); text-decoration:none;">${d.title}</a></b>${d._localOnly ? '<span class="badge-local">এই ব্রাউজারে</span>' : ''}</td>
               <td>${timeFormatted}</td>
               <td>${badgeHtml}</td>
               <td>

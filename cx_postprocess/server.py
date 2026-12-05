@@ -41,12 +41,15 @@ def load_drafts() -> list:
     return []
 
 
-def save_drafts(drafts: list) -> None:
+def save_drafts(drafts: list) -> bool:
+    """সংরক্ষণ সফল হলে True, ব্যর্থ হলে False (যেন API মিথ্যা সাফল্য না দেখায়)।"""
     try:
         with open(DRAFTS_FILE, "w", encoding="utf-8") as f:
             json.dump(drafts, f, ensure_ascii=False, indent=2)
+        return True
     except Exception as e:
         print(f"Error saving drafts: {e}")
+        return False
 
 
 def _env_gemini_key() -> str:
@@ -520,9 +523,15 @@ class _Handler(BaseHTTPRequestHandler):
                 # Remove duplicate by title if exists
                 drafts = [d for d in drafts if d.get("title") != data.get("title")]
                 drafts.insert(0, data)
-                save_drafts(drafts)
-                body = json.dumps({"ok": True, "saved": data}, ensure_ascii=False).encode("utf-8")
-                self.send_response(200)
+                if not save_drafts(drafts):
+                    body = json.dumps({
+                        "ok": False,
+                        "error": "খসড়া সার্ভারে সংরক্ষণ করা যায়নি।",
+                    }, ensure_ascii=False).encode("utf-8")
+                    self.send_response(500)
+                else:
+                    body = json.dumps({"ok": True, "saved": data}, ensure_ascii=False).encode("utf-8")
+                    self.send_response(200)
             else:
                 body = json.dumps({"ok": False, "error": "Missing title"}).encode("utf-8")
                 self.send_response(400)

@@ -109,11 +109,14 @@ def _load_drafts():
 
 
 def _save_drafts(drafts):
+    """Persist the draft tracker; return False instead of pretending success."""
     try:
         with open(_drafts_path(), "w", encoding="utf-8") as handle:
             json.dump(drafts, handle, ensure_ascii=False, indent=2)
+        return True
     except Exception as exc:
         print(f"draft save error: {exc}")
+        return False
 
 
 @app.get("/health")
@@ -469,7 +472,11 @@ def post_draft():
         return jsonify({"ok": False, "error": "Missing title"}), 400
     drafts = [item for item in _load_drafts() if item.get("title") != data["title"]]
     drafts.insert(0, data)
-    _save_drafts(drafts)
+    if not _save_drafts(drafts):
+        return jsonify({
+            "ok": False,
+            "error": "খসড়া সার্ভারে সংরক্ষণ করা যায়নি (ফাইলসিস্টেমে লেখার অনুমতি নেই)।",
+        }), 500
     return jsonify({"ok": True, "saved": data})
 
 

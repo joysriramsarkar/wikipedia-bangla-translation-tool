@@ -322,8 +322,12 @@ def translate_infobox(wikitext: str) -> tuple[str, list[str]]:
                 return f"| {key} = {_translate_value(val)}"
             return f"| {bn_key} = {_translate_value(val)}"
 
+        # NB: use [ \t], not \s.  With \s the trailing ``\s*$`` can swallow a
+        # newline after an empty parameter and merge the next ``| key =`` line
+        # into this one, e.g. ``| alt =\n| released = 1978`` becomes
+        # ``| alt = | released = 1978`` and the box loses parameters.
         body = re.sub(
-            r"^\s*\|\s*([A-Za-z0-9_\-\u0980-\u09FF ]+?)\s*=\s*(.*?)\s*$",
+            r"^[ \t]*\|[ \t]*([A-Za-z0-9_\-\u0980-\u09FF ]+?)[ \t]*=[ \t]*(.*?)[ \t]*$",
             _repl_param,
             body,
             flags=re.MULTILINE,

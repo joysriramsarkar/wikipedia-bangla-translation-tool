@@ -101,10 +101,22 @@ def has_translatable_content(text: str, min_chars: int = 2) -> bool:
 
 
 def cleanup_bold_italics(text: str) -> str:
-    """যন্ত্র অনুবাদে সৃষ্ট ভাঙা বা ৪টি অ্যাপস্ট্রফি ('''') ৩টিতে রূপান্তর করে।"""
-    if "''''" in text:
-        text = re.sub(r"(?<!')'{4}(?!')", "'''", text)
-    return text
+    """যন্ত্র অনুবাদে সৃষ্ট ভাঙা বোল্ড/ইটালিক চিহ্ন ঠিক করে।
+
+    উদাহরণ: উৎসের ``'''''The Best Of Disney Volume 2'''''`` Google অনুবাদে
+    ``''''''দ্য বেস্ট …'''`` হয়ে যায় — খোলা ৬টি, বন্ধ ৩টি। মিডিয়াউইকি তখন
+    বাকি অ্যাপস্ট্রফিগুলো লেখার ভেতরে দেখায়। এখানে জোড়া চিহ্নের দৈর্ঘ্য
+    সমান করা হয় (৪+ হলে বোল্ড+ইটালিক, নইলে বোল্ড)।
+    """
+    if "'''" not in text:
+        return text
+
+    def _norm(m: re.Match) -> str:
+        lead, body, tail = m.group(1), m.group(2), m.group(3)
+        level = 5 if max(len(lead), len(tail)) >= 5 else 3
+        return "'" * level + body + "'" * level
+
+    return re.sub(r"('{3,})([^'\n]+?)('{3,})", _norm, text)
 
 
 def is_ai_output_structurally_safe(src: str, ai_out: str) -> bool:

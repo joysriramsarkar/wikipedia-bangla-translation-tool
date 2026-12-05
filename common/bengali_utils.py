@@ -167,18 +167,21 @@ _PROTECTED_PATTERNS = (
     # URLs and bare domains (``|`` ends a URL inside a template)
     r'https?://[^\s<>\]\}\|]+',
     r'\bwww\.[^\s<>\]\}\|]+',
-    # File/Image link target (caption after the pipe is still converted)
-    r'\[\[\s*(?:File|Image|চিত্র|ফাইল)\s*:[^\]\|\n]*',
+    # File/Image link target (caption after the pipe is still converted).
+    # Case-insensitive: ``[[file:...]]`` is just as valid as ``[[File:...]]``.
+    r'(?i)\[\[\s*(?:File|Image|চিত্র|ফাইল)\s*:[^\]\|\n]*',
     # Bare file name in infobox parameters (| image = File:Photo 2020.jpg)
-    r'\b(?:File|Image|চিত্র|ফাইল)\s*:\s*[^\|\]\}\n]+',
-    # Standalone media filenames with extensions (Photo 2020.jpg, Map 1945.svg)
-    r'\b[A-Za-z0-9_\-\. %()]+\.(?:png|jpe?g|gif|svg|webp|tiff?|ogg|oga|ogv|pdf|djvu|mp3|mp4|webm)\b',
+    r'(?i)\b(?:File|Image|চিত্র|ফাইল)\s*:\s*[^\|\]\}\n]+',
+    # Standalone media filenames with extensions (Photo 2020.jpg, Map 1945.svg).
+    # ``(?i)`` matters: ``The Best of Disney Volume 2.JPG`` must keep its 2,
+    # otherwise the infobox image silently disappears.
+    r'(?i)\b[A-Za-z0-9_\-\. %()]+\.(?:png|jpe?g|gif|svg|webp|tiff?|ogg|oga|ogv|pdf|djvu|mp3|mp4|webm)\b',
     # Technical namespace link targets
     r'\[\[\s*(?:Module|মডিউল|Special|বিশেষ|Wikipedia|উইকিপিডিয়া|Help|সাহায্য|'
     r'Template|টেমপ্লেট|Category|বিষয়শ্রেণী|বিষয়শ্রেণী|Portal|প্রবেশদ্বার|'
     r'MediaWiki|মিডিয়াউইকি)\s*:[^\]\|\n]*',
     # <gallery> file lines
-    r'(?m)^[ \t]*(?:File|Image|চিত্র|ফাইল)\s*:[^\|\n]*',
+    r'(?im)^[ \t]*(?:File|Image|চিত্র|ফাইল)\s*:[^\|\n]*',
     # Coordinate / timezone templates are parsed by machines
     r'\{\{\s*(?:coord|Coord|COORD|ইউটিসি|UTC)\s*\|[^{}]*\}\}',
     # Date templates are parsed by MediaWiki; their numeric args must stay ASCII
@@ -253,6 +256,169 @@ def _convert_text_node(node: str) -> str:
     return _restore_spans(protected, placeholders)
 
 
+# ---------------------------------------------------------------------------
+# Template arguments that MediaWiki/Lua evaluates as numbers
+# ---------------------------------------------------------------------------
+
+#: Templates whose arguments are read by ``#expr``/Lua (or by a module that
+#: performs arithmetic).  Bengali digits in these arguments make the template
+#: render “এক্সপ্রেশন ত্রুটি: অপরিচিত বিরামচিহ্ন অক্ষর …” instead of a value.
+#: ``{{Rating|4|5}}`` is the classic case seen on album articles.
+_MACHINE_TEMPLATES = frozenset({
+    "rating", "মূল্যায়ন",
+    "convert", "cvt", "রূপান্তর",
+    "birth date", "birth date and age", "death date", "death date and age",
+    "start date", "end date",
+    "math", "math2", "score", "fraction", "frac", "percentage",
+    "nts", "ntsh", "formatnum",
+    "#expr", "#ifexpr", "#time", "#timel",
+})
+
+#: Named template parameters that contain machine-readable numbers/IDs.
+_MACHINE_PARAM_VALUE_RE = re.compile(
+    r'(\|\s*(?:id|score|rating|rev\d+score|rev\d+_score|'
+    r'zoom|frame-[a-z-]+|marker-size|marksize|'
+    r'latd|latm|lats|lat_deg|lat_min|lat_sec|'
+    r'longd|longm|longs|lon_deg|lon_min|lon_sec|lat|lon)\s*=\s*)'
+    r'([^|}\n]*)',
+    re.IGNORECASE,
+)
+
+#: Positional, purely numeric template arguments: ``{{Rating|4|5}}``,
+#: ``{{birth date|1945|3|4}}``, ``{{convert|5|km}}``.
+_NUMERIC_POSITIONAL_ARG_RE = re.compile(
+    r'(?<=\|)[ \t]*([0-9\u09E6-\u09EF]+(?:\.[0-9\u09E6-\u09EF]+)?)[ \t]*(?=\||\}\})'
+)
+
+
+def _template_spans(text: str):
+    """Return ``(start, end, name)`` for every balanced ``{{...}}`` block.
+
+    End is exclusive.  Nested templates produce nested spans; the caller
+    only needs the name and the slice.
+    """
+    spans = []
+    stack = []
+    i = 0
+    length = len(text)
+    while i < length - 1:
+        if text.startswith('{{', i):
+            stack.append(i)
+            i += 2
+        elif text.startswith('}}', i) and stack:
+            start = stack.pop()
+            spans.append((start, i + 2))
+            i += 2
+        else:
+            i += 1
+
+    named = []
+    for start, end in spans:
+        inner = text[start + 2:end - 2].lstrip()
+        # Template names may contain spaces (``birth date and age``); stop only
+        # at the parameter pipe, the closing brace or the parser-function colon.
+        match = re.match(r'[^\n|}{:]+', inner)
+        named.append((start, end, (match.group(0).strip() if match else '').lower()))
+    return named
+
+
+def repair_template_machine_digits(text: str) -> str:
+    """Convert Bengali digits back to ASCII inside machine-read template args.
+
+    Why this is needed: after the general ``০-৯`` conversion, a template such
+    as ``{{Rating|4|5}}`` becomes ``{{Rating|৪|৫}}``.  MediaWiki's ``#ifexpr``
+    then aborts with “এক্সপ্রেশন ত্রুটি” and album ratings, dates and similar
+    boxes render as error text.  This pass is deliberately conservative: it
+    only touches template arguments that are evaluated numerically.
+    """
+    if not text or ('{{' not in text and '{{{' not in text):
+        return text
+
+    def _ascii(value: str) -> str:
+        return value.translate(BN_TO_ASCII_DIGITS)
+
+    # All replacements preserve length, so a character buffer avoids O(n²)
+    # rebuilding on articles with hundreds of templates.
+    chars = list(text)
+    for start, end, name in _template_spans(text):
+        span = ''.join(chars[start:end])
+        if name in _MACHINE_TEMPLATES:
+            new_span = _ascii(span)
+        else:
+            new_span = _MACHINE_PARAM_VALUE_RE.sub(
+                lambda m: m.group(1) + _ascii(m.group(2)), span
+            )
+            new_span = _NUMERIC_POSITIONAL_ARG_RE.sub(
+                lambda m: _ascii(m.group(1)), new_span
+            )
+        if new_span != span:
+            chars[start:end] = new_span
+    return ''.join(chars)
+
+
+_QUOTE_TRIM_RE = re.compile(r'"([^"\n]{1,400})"')
+_CURLY_QUOTE_TRIM_RE = re.compile(r'“([^”\n]{1,400})”')
+
+
+def normalize_spacing(text: str) -> str:
+    """Clean whitespace artifacts produced by machine translation.
+
+    Real examples from the dashboard::
+
+        " When You Wish Upon a Star " ( Mary Poppins )
+        <small> Cliff Edwards </small>
+
+    The spaces just inside quotes/brackets/tags are not part of the source and
+    make the rendered article look broken.  HTML tags themselves are skipped so
+    attributes are never rewritten.
+    """
+    if not text:
+        return text
+
+    def _clean_node(node: str) -> str:
+        node = _QUOTE_TRIM_RE.sub(
+            lambda m: '"' + m.group(1).strip(' \t') + '"', node
+        )
+        node = _CURLY_QUOTE_TRIM_RE.sub(
+            lambda m: '“' + m.group(1).strip(' \t') + '”', node
+        )
+        node = re.sub(
+            r'\([ \t]+([^()\n]{1,400}?)[ \t]+\)',
+            lambda m: '(' + m.group(1).strip(' \t') + ')',
+            node,
+        )
+        # ``'' [[Link]] ''`` → ``''[[Link]]''``.  Trim only the *inside* of the
+        # italic/bold span, never the space in ``[[Link]] ''italic''``.
+        node = re.sub(
+            r"('{2,5})([^'\n]+?)('{2,5})",
+            lambda m: m.group(1) + m.group(2).strip(' \t') + m.group(3),
+            node,
+        )
+        return node
+
+    parts = _HTML_TAG_SPLIT.split(text)
+    out = []
+    for part in parts:
+        if not part:
+            continue
+        if part.startswith('<') and part.endswith('>'):
+            out.append(part)
+        else:
+            out.append(_clean_node(part))
+    result = ''.join(out)
+    # Tags are split off above, so their inner padding has to be handled on
+    # the reconstructed text.  Attributes are untouched.
+    result = re.sub(
+        r'(?i)(<(?:small|span|b|i|em|strong|sup|sub)(?:\s[^>]*)?>)[ \t]+',
+        r'\1', result,
+    )
+    result = re.sub(
+        r'(?i)[ \t]+(</(?:small|span|b|i|em|strong|sup|sub)>)',
+        r'\1', result,
+    )
+    return result
+
+
 def repair_machine_identifiers(text: str) -> str:
     """Keep machine identifiers and ISO dates in ASCII digits.
 
@@ -300,6 +466,9 @@ def repair_machine_identifiers(text: str) -> str:
         text,
         flags=re.IGNORECASE,
     )
+
+    # 4. Template arguments evaluated by #expr/Lua ({{Rating|4|5}}, {{convert}})
+    text = repair_template_machine_digits(text)
 
     return text
 

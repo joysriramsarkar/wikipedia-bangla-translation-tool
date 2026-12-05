@@ -20,7 +20,40 @@ HEADING_MAP = {
     "See also": "আরও দেখুন",
     "External links": "বহিঃসংযোগ",
     "Further reading": "আরও পড়ুন",
+    "Track listing": "ট্র্যাক তালিকা",
+    "Track Listing": "ট্র্যাক তালিকা",
+    "Personnel": "কর্মী",
+    "Charts": "চার্ট",
+    "Certifications": "প্রত্যয়ন",
+    "Release history": "মুক্তির ইতিহাস",
+    "Reception": "প্রতিক্রিয়া",
+    "Critical reception": "সমালোচনামূলক প্রতিক্রিয়া",
+    "Background": "পটভূমি",
+    "Composition": "সুরসংযোজন",
+    "Accolades": "স্বীকৃতি",
+    "Legacy": "উত্তরাধিকার",
 }
+
+#: মেশিন/এআই অনুবাদে ঘন ঘন দেখা যাওয়া ভুল শিরোনাম।
+HEADING_ALIASES = {
+    "ঢাক তালিকা": "ট্র্যাক তালিকা",
+    "ট্রাক তালিকা": "ট্র্যাক তালিকা",
+    "ট্র্যাকলিস্ট": "ট্র্যাক তালিকা",
+}
+
+#: ইংরেজি উইকিপিডিয়ার অসম্পূর্ণ (stub) টেমপ্লেট → বাংলা উইকিপিডিয়ার সমতুল্য।
+#: সমতুল্য না থাকলে ইংরেজি stub টেমপ্লেটটি বাদ দেওয়া হয়, কারণ বাংলা
+#: উইকিপিডিয়ায় সেটি ইংরেজি লেখা/লাল টেমপ্লেট হিসেবে দেখায়।
+STUB_MAP = {
+    "childrens-album-stub": "সঙ্গীত-অসম্পূর্ণ",
+    "disney-stub": "ডিজনি-অসম্পূর্ণ",
+}
+
+ENGLISH_STUB_RE = re.compile(
+    r"\{\{\s*(?:(?:Template|টেমপ্লেট)\s*:\s*)?"
+    r"([A-Za-z][A-Za-z0-9 _-]*-stub)\s*\}\}\s*\n?",
+    re.IGNORECASE,
+)
 
 SHORT_DESC = re.compile(
     r"\{\{\s*(?:(?:Template|টেমপ্লেট)\s*:\s*)?[Ss]hort description\s*(?:\|[^}]*)?\}\}\s*\n?",
@@ -41,6 +74,13 @@ def fix_templates(text: str) -> str:
     s = text
     s = SHORT_DESC.sub("", s)
     s = ENGLISH_MAINT_TEMPLATES.sub("", s)
+
+    def _stub(m: re.Match) -> str:
+        name = m.group(1).strip().lower()
+        bn_name = STUB_MAP.get(name)
+        return f"{{{{{bn_name}}}}}\n" if bn_name else ""
+
+    s = ENGLISH_STUB_RE.sub(_stub, s)
     s = re.sub(r"\{\{\s*(?:(?:Template|টেমপ্লেট)\s*:\s*)?[Rr]eflist\s*\}\}", "{{সূত্র তালিকা}}", s)
 
     # তথ্যবক্ত, তথ্যবক্স, তথ্যবাক্স, ইনফোবক্স পরিহার করে প্রমিত 'তথ্যছক'-এ রূপান্তর
@@ -50,7 +90,12 @@ def fix_templates(text: str) -> str:
 
     def _heading(m: re.Match) -> str:
         inner = m.group(1).strip()
-        bn = HEADING_MAP.get(inner, HEADING_MAP.get(inner.title()))
+        bn = (
+            HEADING_MAP.get(inner)
+            or HEADING_MAP.get(inner.title())
+            or HEADING_ALIASES.get(inner)
+            or HEADING_ALIASES.get(inner.title())
+        )
         if bn is None:
             return m.group(0)
         return f"== {bn} =="

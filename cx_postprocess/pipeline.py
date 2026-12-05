@@ -20,7 +20,7 @@ from .units_dates import fix_units_dates
 from .template_fix import fix_templates
 import re
 
-from common.bengali_utils import fix_r_reigned
+from common.bengali_utils import fix_r_reigned, normalize_spacing
 
 
 from .ref_healer import audit_citations, heal_named_references
@@ -49,6 +49,7 @@ def fix_text(text: str, source_text: str = "") -> dict:
     # নিয়ম ৫: `r. 1995–2005` → `শাসনকাল: ১৯৯৫–২০০৫` (আগে পাইপলাইনে বাদ পড়েছিল)
     s = fix_r_reigned(s)
     s = to_bengali_digits_safe(s)
+    s = normalize_spacing(s)
     s = normalize_nukta(s)
 
     healed_refs = []

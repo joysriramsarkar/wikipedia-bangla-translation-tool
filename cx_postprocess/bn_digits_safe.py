@@ -73,7 +73,7 @@ _MACHINE_PARAM_RE = re.compile(
 
 #: ফাইল লিংকের লক্ষ্য (নামস্থান) — নামের ভিতরে শব্দ/অঙ্ক বদলায় না।
 _FILE_LINK_RE = re.compile(
-    r'(\[\[\s*(?:File|Image|চিত্র|ফাইল|画像|ファイル|Файл|Файлы|Datei|Bild|Fichier|'
+    r'(?i)(\[\[\s*(?:File|Image|চিত্র|ফাইল|画像|ファイル|Файл|Файлы|Datei|Bild|Fichier|'
     r'Archivo|Immagine|Bestand|Plik|Soubor|Датотека|파일|文件|图像|圖片)\s*:)'
     r'([^\]|\n]+)'
 )
