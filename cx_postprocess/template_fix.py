@@ -60,14 +60,123 @@ SHORT_DESC = re.compile(
     re.IGNORECASE,
 )
 
-# ইংরেজি উপভাষা ও রক্ষণাবেক্ষণ টেমপ্লেট বর্জন (যেমন Use British/Indian English, Use dmy dates ইত্যাদি)
+# ইংরেজি উপভাষা ও রক্ষণাবেক্ষণ টেমপ্লেট বর্জন (যেমন Use British/Indian English, Use dmy dates, Update source ইত্যাদি)
 ENGLISH_MAINT_TEMPLATES = re.compile(
     r"\{\{\s*(?:(?:Template|টেমপ্লেট)\s*:\s*)?"
     r"(?:Use\s+[^|}]*?(?:English|spelling|dates)|Engvar[A-Za-z]*"
+    r"|Update\s+source|Use\s+(?:dmy|mdy)|force\s+cite\s+load"
     r"|[^|}]*?(?:ব্রিটিশ|আমেরিকান|ভারতীয়|অস্ট্রেলীয়)\s+ইংরেজি\s*(?:ব্যবহার)?)\s*"
     r"(?:\|[^}]*)?\}\}\s*\n?",
     re.IGNORECASE,
 )
+
+_BN_TO_ASCII_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+_SERIES_OVERVIEW_HEADER_RE = re.compile(
+    r"\{\{\s*(?:Series[_ ]overview|ধারাবাহিকের[_ ]সংক্ষিপ্ত[_ ]বিবরণ)(?=[\s|}])",
+    re.IGNORECASE,
+)
+_ENGLISH_POSSESSIVE_RE = re.compile(
+    r"([\u0980-\u09FF]['\"\])\}]{0,4})\s*\{\{\s*(?:'|&#39;|’)\s*(?:s\s*\}\}|\}\}\s*s)"
+)
+
+
+def fix_english_possessives(text: str) -> str:
+    """বাংলা শব্দ/লিংকের পর ইংরেজি ``{{'s}}`` বা ``{{'}}s``-কে ``-এর`` করে।"""
+    return _ENGLISH_POSSESSIVE_RE.sub(r"\1-এর", text)
+
+
+def _find_matching_template_end(text: str, start: int) -> int:
+    """``{{`` থেকে শুরু করে নেস্টেড ``{{...}}`` সহ সমাপনী ``}}``-এর পরের ইনডেক্স দেয়।"""
+    depth = 0
+    i = start
+    n = len(text)
+    while i < n - 1:
+        two = text[i:i + 2]
+        if two == "{{":
+            depth += 1
+            i += 2
+            continue
+        if two == "}}":
+            depth -= 1
+            i += 2
+            if depth == 0:
+                return i
+            continue
+        i += 1
+    return -1
+
+
+def fix_series_overview(text: str) -> str:
+    """``Series overview`` / ``ধারাবাহিকের সংক্ষিপ্ত বিবরণ`` টেমপ্লেটের ফাঁকা সারি ত্রুটি সারায়।
+
+    * ``releasedN`` / ``released5A`` → ``startN`` (যদি ``startN`` আগে থেকে না থাকে)
+    * কেবল এক-দিনের মুক্তি (কোনো ``endN`` নেই) হলে ``allreleased = y`` ও ``released = y`` নিশ্চিত করে
+    * ``linkN``/``startN``/``endN``/``colorN``/``seasonN``/``seriesN``-এর অঙ্ক ASCII রাখে
+    """
+    out: list[str] = []
+    i = 0
+    while True:
+        m = _SERIES_OVERVIEW_HEADER_RE.search(text, i)
+        if not m:
+            out.append(text[i:])
+            break
+        out.append(text[i:m.start()])
+        end = _find_matching_template_end(text, m.start())
+        if end == -1:
+            out.append(text[m.start():])
+            break
+
+        block = text[m.start():end]
+
+        def _repair_suffix(match: re.Match) -> str:
+            return match.group(1) + match.group(2).translate(_BN_TO_ASCII_DIGITS) + match.group(3)
+
+        # প্যারামিটার নামের বাংলা সংখ্যা ঠিক করা (যেমন start১ → start1, released৫A → released5A)
+        block = re.sub(
+            r"(\|\s*(?:link|episodes|start|end|color|season|series|released))([০-৯]+[A-Za-z]*)(\s*=)",
+            _repair_suffix,
+            block,
+        )
+
+        # যন্ত্র-পাঠ্য প্যারামিটার মানের বাংলা সংখ্যা ASCII করা (episodes ছাড়া)
+        def _repair_machine_val(match: re.Match) -> str:
+            return match.group(1) + match.group(2).translate(_BN_TO_ASCII_DIGITS)
+
+        block = re.sub(
+            r"(\|\s*(?:link|start|end|color|season|series)\d+[A-Za-z]*\s*=)((?:[^\n{}|]|\{\{[^}]*\}\})+)",
+            _repair_machine_val,
+            block,
+        )
+
+        released_nums = re.findall(r"\|\s*released(\d+[A-Za-z]*)\s*=", block)
+        if released_nums:
+            existing_starts = set(re.findall(r"\|\s*start(\d+[A-Za-z]*)\s*=", block))
+            has_end = bool(re.search(r"\|\s*end\d+[A-Za-z]*\s*=", block))
+
+            def _rename_released(match: re.Match) -> str:
+                suffix = match.group(2)
+                if suffix in existing_starts:
+                    return match.group(0)
+                return f"{match.group(1)}start{suffix}{match.group(3)}"
+
+            block = re.sub(r"(\|\s*)released(\d+[A-Za-z]*)(\s*=)", _rename_released, block)
+
+            if not has_end:
+                additions: list[str] = []
+                if not re.search(r"\|\s*allreleased\s*=", block):
+                    additions.append("| allreleased = y")
+                if not re.search(r"\|\s*released\s*=", block):
+                    additions.append("| released = y")
+                if additions:
+                    first_pipe = block.find("|")
+                    if first_pipe != -1:
+                        sep = "\n" if "\n" in block[:first_pipe + 2] or "\n" in block else " "
+                        inject = sep.join(additions) + sep
+                        block = block[:first_pipe] + inject + block[first_pipe:]
+
+        out.append(block)
+        i = end
+    return "".join(out)
 
 
 def fix_templates(text: str) -> str:

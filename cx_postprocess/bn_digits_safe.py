@@ -56,18 +56,22 @@ _CITATION_TEMPLATE_RE = re.compile(
 _CITATION_DATE_PARAM_RE = re.compile(
     r'(\|\s*(?:access-?date|accessdate|archive-?date|archivedate|date|'
     r'publication-?date|lay-?date|year|orig-?year|pmc|pmid|doi|isbn|issn|oclc|bibcode|arxiv|'
+    r'season|number|series|episode|issue|volume|page|pages|id|quote-page|'
     r'আইএসবিএন|আইএসএসএন|ডিওআই|পিএমআইডি|পিএমসি|ওসিএলসি|বিবকোড|'
     r'তারিখ|সংগ্রহের-?তারিখ|সংগ্রহেরতারিখ|আর্কাইভের-?তারিখ|আর্কাইভেরতারিখ)\s*=)'
     r'([^|{}\n]+)',
     re.IGNORECASE,
 )
 
-#: মানচিত্র/স্থানাঙ্কের প্যারামিটার — Lua মডিউল পড়ে, তাই ASCII থাকতে হবে।
+#: মানচিত্র/স্থানাঙ্ক/মিডিয়া/তালিকার যন্ত্রপাঠ্য প্যারামিটার — Lua/CSS পড়ে, তাই ASCII থাকতে হবে।
 _MACHINE_PARAM_RE = re.compile(
     r'(\|\s*(?:zoom|frame-latitude|frame-longitude|frame-width|frame-height|'
     r'frame-zoom|marker-size|marksize|latd|latm|lats|latns|longd|longm|longs|longew|'
-    r'lat_deg|lat_min|lat_sec|lon_deg|lon_min|lon_sec|lat|long)\s*=)'
-    r'([^|{}\n]+)',
+    r'lat_deg|lat_min|lat_sec|lon_deg|lon_min|lon_sec|lat|long|'
+    r'LineColor\d*|background|border|perrow|total_width|width\d*|height\d*|upright|'
+    r'image\d+|link\d+[A-Za-z]*|start\d+[A-Za-z]*|end\d+[A-Za-z]*|'
+    r'color\d+[A-Za-z]*|season\d+[A-Za-z]*|series\d+[A-Za-z]*|released\d+[A-Za-z]*)\s*=)'
+    r'([^|{}\]\n]+)',
     re.IGNORECASE,
 )
 

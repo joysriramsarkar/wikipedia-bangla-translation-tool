@@ -22,6 +22,53 @@ try:
 except ImportError:  # pragma: no cover - package fallback
     from wikitext_utils import _split_cells
 
+_BN_TO_EN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+_TABLE_BN_ATTR_RE = re.compile(
+    r'(\b(?:rowspan|colspan|width|height)\s*=\s*["\']?)([০-৯]+[^"\'\s|>]*)(["\']?)',
+    re.IGNORECASE,
+)
+
+
+def _repair_table_attr_digits(text: str) -> str:
+    """সারণির rowspan/colspan/width অ্যাট্রিবিউটে ঢুকে পড়া বাংলা অঙ্ক ASCII-তে ফেরায়।"""
+    return _TABLE_BN_ATTR_RE.sub(
+        lambda m: m.group(1) + m.group(2).translate(_BN_TO_EN_DIGITS) + m.group(3),
+        text,
+    )
+
+
+def _join_broken_table_cells(block: str) -> str:
+    """উইকিটেবিলের কোষের মাঝখানে অনাকাঙ্ক্ষিতভাবে ভেঙে যাওয়া একক লাইন জোড়া দেয়।"""
+    lines = block.splitlines()
+    out: list[str] = []
+    template_depth = 0
+
+    for line in lines:
+        stripped = line.strip()
+        prev = out[-1] if out else ""
+        prev_s = prev.strip()
+
+        can_join = (
+            template_depth == 0
+            and bool(out)
+            and bool(stripped)
+            and not stripped.startswith(("|", "!", "{", "}", "*", "#", ":", ";", "<", "=="))
+            and prev_s.startswith(("|", "!"))
+            and not prev_s.startswith(("{|", "|-", "|+", "|}"))
+        )
+        if can_join:
+            out[-1] = prev.rstrip() + " " + stripped
+        else:
+            out.append(line)
+
+        template_depth += line.count("{{") - line.count("}}")
+        if template_depth < 0:
+            template_depth = 0
+
+    return "\n".join(out)
+
+
 _ATTR_PATS = [
     r'rowspan\s*=\s*["\']?\d+["\']?',
     r'colspan\s*=\s*["\']?\d+["\']?',
@@ -136,8 +183,11 @@ def balance_table_columns(block: str) -> str:
 
 def fix_table_block(block: str) -> str:
     """একটা `{| … |}` ব্লকের গঠন + সংখ্যা ঠিক করা।"""
+    # 0. rowspan="২"/colspan="৩" আগে ASCII করা, এবং কোষের মাঝের ভাঙা লাইন জোড়া দেওয়া
+    s = _repair_table_attr_digits(block)
+    s = _join_broken_table_cells(s)
     # 1. `|-` পৃথক লাইনে (`| cell|-` → `| cell\n|-`), নাহলে সারি গোনা যায় না
-    s = re.sub(r"[ \t]*\|-[ \t]*\n?", "|-\n", block)
+    s = re.sub(r"[ \t]*\|-[ \t]*\n?", "|-\n", s)
     s = re.sub(r"(?<!\n)\|-\n", "\n|-\n", s)
     s = re.sub(r"(\|-)\n{2,}", r"\1\n", s)
     s = re.sub(r"\n{3,}", "\n\n", s)

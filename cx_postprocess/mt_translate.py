@@ -850,6 +850,8 @@ UNTRANSLATABLE_PARAM_KEYS = {
     "coordinates_region", "coordinates_display", "coordinates_format",
     "website", "url", "grid_ref_uk", "os_grid_reference", "iso_code",
     "iso_region", "subdivision_code", "embedded",
+    "linecolor", "background", "border", "perrow", "total_width",
+    "upright", "align", "direction", "allreleased", "released",
 }
 
 _BOOLEAN_VALUES = {"yes", "no", "true", "false"}
@@ -1071,9 +1073,12 @@ def translate_wikitext_full(
                 translated_lines.append(line)
                 continue
 
-            # Series overview-এর link/start/end/color/season/series মান যন্ত্র-পাঠ্য; অনুবাদ নয়
-            if re.match(r"^(?:link|episodes|start|end|color|season|series)\d+$", param_clean):
-                if re.match(r"^episodes\d+$", param_clean):
+            # Series overview ও multiple image-এর যন্ত্র-পাঠ্য প্যারামিটার (যেমন released5A, link5A, image1, width1)
+            if re.match(
+                r"^(?:link|episodes|start|end|color|season|series|released|linecolor|image|width|height)\d+[a-z]*$",
+                param_clean,
+            ):
+                if re.match(r"^episodes\d+[a-z]*$", param_clean):
                     translated_lines.append(f"{param_key}={to_bengali_digits_safe(param_val)}")
                 else:
                     translated_lines.append(line)
@@ -1190,7 +1195,12 @@ def translate_wikitext_full(
 
 AI_SYSTEM_PROMPT = (
     "তুমি বাংলা উইকিপিডিয়ার একজন অভিজ্ঞ সম্পাদক ও অনুবাদক। "
-    "প্রদত্ত উইকিটেক্সট অনুচ্ছেদটি অত্যন্ত সাবলীল, প্রাঞ্জল ও প্রমিত বাংলায় অনুবাদ করো।"
+    "প্রদত্ত উইকিটেক্সট অনুচ্ছেদটি অত্যন্ত সাবলীল, সহজ, প্রাঞ্জল ও প্রমিত বাংলায় অনুবাদ করো।\n"
+    "কঠোর নিয়মাবলি:\n"
+    "১. বিশিষ্ট ব্যক্তিদের ক্ষেত্রে সর্বদা সম্মানসূচক সর্বনাম ও ক্রিয়া ব্যবহার করো (তিনি, তাঁর, তাঁকে, করেন)।\n"
+    "২. পারিভাষিক শব্দের ধারাবাহিকতা বজায় রাখো (যেমন 'Season'→'মৌসুম', 'Episode'→'পর্ব')।\n"
+    "৩. সর্বদা প্রি-কম্পোজড বাংলা বর্ণ 'য়', 'ড়', 'ঢ়' ব্যবহার করো; শব্দের শুরুতে 'ৎ' দেবে না; দেবনাগরী বা অন্য লিপি মেশাবে না।\n"
+    "৪. উইকিটেক্সট মার্কআপ, টেমপ্লেট/প্যারামিটারের নাম, [[File:...]], {{Start date}}, ও {{cite ...}} সূত্রের যন্ত্র-পাঠ্য অংশ ও ইংরেজি শিরোনাম অপরিবর্তিত রাখো।"
 )
 TRANSLATION_SYSTEM_PROMPT = AI_SYSTEM_PROMPT
 SYSTEM_PROMPT = AI_SYSTEM_PROMPT

@@ -316,8 +316,12 @@ class WikipediaTranslator:
                 check('৬', f'আরও {extra}টি সারণি সমস্যা আছে')
 
         # ৮. বিষয়শ্রেণী
-        check('৮', 'ইংরেজি [[Category:...]] উপসর্গ বিদ্যমান'
-              if re.search(r'\[\[\s*Category\s*:', text, flags=re.I) else None)
+        if re.search(r'\[\[\s*Category\s*:', text, flags=re.I):
+            check('৮', 'ইংরেজি [[Category:...]] উপসর্গ বিদ্যমান')
+        elif re.search(r'\[\[\s*(?:বিষয়শ্রেণী|বিষয়শ্রেণী)\s*:\s*[^\]|]*[A-Za-z]{2,}', text):
+            check('৮', 'বিষয়শ্রেণীর নাম এখনো ইংরেজিতে রয়েছে')
+        else:
+            check('৮', None)
 
         # ১১. প্রি-কম্পোজড বর্ণ
         check('১১', 'বিশ্লিষ্ট নুক্তাযুক্ত বর্ণ বিদ্যমান (য়/ড়/ঢ় প্রিকম্পোজড নয়)'
@@ -330,10 +334,17 @@ class WikipediaTranslator:
         # ১৩. ইংরেজি রক্ষণাবেক্ষণ ও উপভাষা টেমপ্লেট
         check('১৩', 'ইংরেজি উপভাষা/রক্ষণাবেক্ষণ টেমপ্লেট বিদ্যমান'
               if re.search(
-                  r'\{\{\s*(?:Use\s+(?:British|Indian|American|Australian|Canadian|'
+                  r'\{\{\s*(?:(?:Template|টেমপ্লেট)\s*:\s*)?'
+                  r'(?:Use\s+(?:British|Indian|American|Australian|Canadian|'
                   r'New Zealand|Irish|Scottish)\s+English|Use\s+(?:dmy|mdy)(?:\s+dates)?|'
-                  r'force cite load)\s*\}\}',
+                  r'Engvar[A-Za-z]*|Update\s+source|force\s+cite\s+load)'
+                  r'(?:\s*\|[^}]*)?\s*\}\}',
                   text, flags=re.I) else None)
+
+        # অ-বাংলা দেবনাগরী লিপি মিশ্রণ (যেমন 'आरामিন্টা'; দাঁড়ি ।/॥ বাদে)
+        devanagari_leak = bool(re.search(r'[\u0900-\u0963\u0966-\u097F]', text))
+        if devanagari_leak:
+            issues.append('অ-বাংলা দেবনাগরী বর্ণ (U+0900–U+097F) অনুপ্রবেশ ঘটেছে')
 
         checked = set(rules)
 
@@ -354,6 +365,7 @@ class WikipediaTranslator:
                 'ok': not citation_issues,
                 'issues': citation_issues,
             },
+            'devanagari_clean': not devanagari_leak,
             'checked_rules': [r for r in RULE_TITLES if r in checked],
             'unchecked_rules': [r for r in RULE_TITLES if r not in checked],
             'table_report': table_report,
