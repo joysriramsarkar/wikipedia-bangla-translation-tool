@@ -731,6 +731,12 @@ def translate_wikitext_block(
     #    টেক্সট গ্রাস হয়ে অনুবাদ বাদ পড়ে।
     s = re.sub(r"<ref\b[^>]*?/\s*>", lambda m: make_ph(m.group(0)), s)
     s = re.sub(r"<ref\b[^>]*?(?<!/)>[\s\S]*?<\/ref>", lambda m: make_ph(m.group(0)), s)
+    s = re.sub(
+        r"<(score|math|ce|chem|syntaxhighlight|source|nowiki|timeline|graph|hiero|pre|code)\b[^>]*>[\s\S]*?</\1\s*>",
+        lambda m: make_ph(m.group(0)),
+        s,
+        flags=re.IGNORECASE,
+    )
     s = re.sub(r"<\/?(?:includeonly|noinclude|onlyinclude)\s*>", lambda m: make_ph(m.group(0)), s, flags=re.IGNORECASE)
 
     # ২. ফাইল/চিত্র লিঙ্কের কেবল ক্যাপশন অনুবাদ করা, তারপর বাকিটা মাস্ক করা
@@ -852,6 +858,10 @@ UNTRANSLATABLE_PARAM_KEYS = {
     "iso_region", "subdivision_code", "embedded",
     "linecolor", "background", "border", "perrow", "total_width",
     "upright", "align", "direction", "allreleased", "released",
+    "gender1", "gender2", "color_body1", "color_body2", "color_head1", "color_head2",
+    "color_legs1", "color_legs2", "pattern_body1", "pattern_body2",
+    "pattern_head1", "pattern_head2", "pattern_legs1", "pattern_legs2",
+    "cover_size", "imagesize", "image_size2",
 }
 
 _BOOLEAN_VALUES = {"yes", "no", "true", "false"}
@@ -938,6 +948,12 @@ def translate_wikitext_full(
 
     masked_wikitext = re.sub(r"<ref\b[^>]*?/\s*>", _mask_doc_ref, masked_wikitext)
     masked_wikitext = re.sub(r"<ref\b[^>]*?(?<!/)>[\s\S]*?<\/ref>", _mask_doc_ref, masked_wikitext)
+    masked_wikitext = re.sub(
+        r"<(score|math|ce|chem|syntaxhighlight|source|nowiki|timeline|graph|hiero|pre|code)\b[^>]*>[\s\S]*?</\1\s*>",
+        _mask_doc_ref,
+        masked_wikitext,
+        flags=re.IGNORECASE,
+    )
     masked_wikitext = re.sub(r"<!--[\s\S]*?-->", _mask_doc_ref, masked_wikitext)
 
     lines = masked_wikitext.splitlines()

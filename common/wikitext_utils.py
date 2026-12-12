@@ -111,14 +111,23 @@ def analyze_wikitable(text):
 
     in_table = False
     header_cols = None
+    seen_data_row = False
     current_row = None
     row_index = 0
     occupied: dict[int, int] = {}  # column -> শেষ যে row_index পর্যন্ত দখল
 
     def finish_row(row):
-        nonlocal row_index
+        nonlocal row_index, header_cols, seen_data_row
         if row is None:
             return
+        if not row['has_data'] and not seen_data_row:
+            # শীর্ষ কলাম-হেডার সারি (যেমন `! ক !! খ !! গ`); ডেটা সারি হিসেবে গোনা হয় না।
+            width = sum(_cell_span(c)[0] for c in row['cells_data'])
+            header_cols = max(header_cols or 0, width)
+            report['header_cols'] = header_cols
+            return
+
+        seen_data_row = True
         report['rows'] += 1
         row_index += 1
 
@@ -138,7 +147,11 @@ def analyze_wikitable(text):
                     occupied[column + offset] = row_index + rowspan - 1
             column += colspan
 
-        if header_cols and len(covered) != header_cols:
+        if header_cols is None:
+            # রো-হেডার বা হেডারবিহীন সারণির প্রথম সারি থেকেই মোট কলাম সংখ্যা ধরা হয়।
+            header_cols = len(covered)
+            report['header_cols'] = header_cols
+        elif len(covered) != header_cols:
             report['issues'].append({
                 'type': 'column_count',
                 'line': row['line'],
@@ -164,6 +177,7 @@ def analyze_wikitable(text):
                 in_table = True
                 report['tables'] += 1
                 header_cols = None
+                seen_data_row = False
                 current_row = None
                 row_index = 0
                 occupied = {}
@@ -185,19 +199,17 @@ def analyze_wikitable(text):
 
         if line.startswith('!'):
             cells = _split_cells(line[1:], '!!')
-            width = sum(_cell_span(cell)[0] for cell in cells)
-            if header_cols is None:
-                header_cols = width
-                report['header_cols'] = header_cols
-            else:
-                header_cols += width
-                report['header_cols'] = header_cols
+            if current_row is None:
+                current_row = {'line': number, 'cells_data': [], 'empty': [], 'has_data': False}
+            current_row['cells_data'].extend(cells)
             continue
 
         if line.startswith('|'):
             cells = _split_cells(line[1:], '||')
             if current_row is None:
-                current_row = {'line': number, 'cells_data': [], 'empty': []}
+                current_row = {'line': number, 'cells_data': [], 'empty': [], 'has_data': True}
+            else:
+                current_row['has_data'] = True
             for cell in cells:
                 if not cell.strip():
                     current_row['empty'].append(len(current_row['cells_data']) + 1)

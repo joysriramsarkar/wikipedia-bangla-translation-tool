@@ -84,7 +84,8 @@ RULE_TITLES = {
 #: সূত্র টেমপ্লেটে ASCII রাখা হয় এমন প্যারামিটার — নিয়ম ২-এর গণনায় বাদ।
 _CITATION_MACHINE_PARAM_RE = re.compile(
     r'\|\s*(?:access-?date|accessdate|archive-?date|archivedate|date|'
-    r'publication-?date|lay-?date|year|orig-?year|pmc|pmid|doi|isbn|oclc)\s*=[^|{}\n]+',
+    r'publication-?date|lay-?date|year|orig-?year|pmc|pmid|doi|isbn|issn|oclc|bibcode|arxiv|'
+    r'season|number|series|episode|issue|volume|page|pages|id|quote-page)\s*=[^|{}\n]+',
     re.IGNORECASE,
 )
 
@@ -279,8 +280,32 @@ class WikipediaTranslator:
                 entry['issues'].append(message)
                 issues.append(f"নিয়ম {rule_id}: {message}")
 
-        # দৃশ্যমান লেখা (URL, ফাইলনাম, টেমপ্লেট কী বাদ) — নিয়ম ২ ও ১২ এর জন্য
-        visible = strip_technical_spans(text)
+        # দৃশ্যমান লেখা (URL, ফাইলনাম, স্বরলিপি/যন্ত্রপাঠ্য ট্যাগ ও টেমপ্লেট কী বাদ) — নিয়ম ২ ও ১২ এর জন্য
+        pre_cleaned = re.sub(
+            r'<(score|math|ce|chem|syntaxhighlight|source|nowiki|timeline|graph|hiero|pre|code)\b[^>]*>'
+            r'[\s\S]*?</\1\s*>',
+            ' ',
+            text,
+            flags=re.IGNORECASE,
+        )
+        pre_cleaned = re.sub(
+            r'\{\{\s*(?:Start[ _]date(?:[ _]and[ _]age)?|End[ _]date|'
+            r'Birth[ _]date(?:[ _]and[ _]age)?|Death[ _]date(?:[ _]and[ _]age)?|'
+            r'Duration|স্থিতিকাল|শুরুর[ _]তারিখ(?:[ _]ও[ _]ব(?:য়|য়)স)?|সমাপ্তির[ _]তারিখ|'
+            r'রঙের[ _]বাক্স|color[ _]box|আইএসবিএন|ISBN)\b[^{}]*\}\}',
+            ' ',
+            pre_cleaned,
+            flags=re.IGNORECASE,
+        )
+        pre_cleaned = re.sub(
+            r'\|\s*(?:gender|color_body|color_head|color_legs|pattern_body|pattern_head|pattern_legs|'
+            r'LineColor|perrow|total_width|width|height|upright|cover_size|imagesize|image_size)\d*'
+            r'\s*=[^|\n}]+',
+            ' ',
+            pre_cleaned,
+            flags=re.IGNORECASE,
+        )
+        visible = strip_technical_spans(pre_cleaned)
         # সূত্র টেমপ্লেটের তারিখ/ISBN ইচ্ছাকৃতভাবে ASCII রাখা হয় (CS1 ত্রুটি
         # এড়াতে) — তাই সেগুলো নিয়ম ২-এর “ইংরেজি অঙ্ক” গণনায় ধরবে না।
         visible = _CITATION_MACHINE_PARAM_RE.sub(' ', visible)

@@ -47,6 +47,8 @@ _CITE_ASCII_PROSE_PARAM_RE = re.compile(
 )
 _MACHINE_BN_DIGIT_PARAM_RE = re.compile(
     r"(\|\s*(?:LineColor\d*|perrow|total_width|width\d*|height\d*|upright|"
+    r"gender\d*|color_body\d*|color_head\d*|color_legs\d*|"
+    r"pattern_body\d*|pattern_head\d*|pattern_legs\d*|cover_size|imagesize\d*|image_size\d*|"
     r"season|number|series|episode|issue|volume|page|pages|id|quote-page|"
     r"link\d+[A-Za-z]*|start\d+[A-Za-z]*|end\d+[A-Za-z]*|"
     r"color\d+[A-Za-z]*|season\d+[A-Za-z]*|series\d+[A-Za-z]*)\s*=)([^|{}\]\n]+)",
@@ -171,8 +173,10 @@ def translate_categories(
         suffix = m.group(2) or ""
         bn = resolved_map.get(raw_name.replace("_", " ").lower())
         if bn:
-            return f"[[বিষয়শ্রেণী:{bn}{suffix}]]"
-        return f"[[বিষয়শ্রেণী:{raw_name}{suffix}]]" if m.group(0).lower().startswith("[[category") else m.group(0)
+            return normalize_nukta(f"[[বিষয়শ্রেণী:{bn}{suffix}]]")
+        if m.group(0).lower().startswith("[[category"):
+            return normalize_nukta(f"[[বিষয়শ্রেণী:{raw_name}{suffix}]]")
+        return normalize_nukta(m.group(0))
 
     return cat_re.sub(_replace_cat, text)
 

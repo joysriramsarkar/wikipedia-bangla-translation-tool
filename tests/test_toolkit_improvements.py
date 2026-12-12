@@ -121,7 +121,7 @@ def test_table_repairs_bengali_rowspan_colspan_and_broken_multiline_cells():
     assert "ড্যাফনি ব্রিজেস প্রথম মৌসুমের প্রধান চরিত্র" in out
     assert 'rowspan="2"' in out
     assert 'rowspan="২"' not in out
-    # rowspan="2" থাকার কারণে দ্বিতীয় সারিতে মাত্র ২টি সেল থাকলেও অযথা &nbsp; যোগ হবে না
+    # rowspan="2" থাকার কারণে দ্বিতীয় সারিতে মাত্র ২টি সেল থাকলেও অযথা &nbsp; যোগ হবে না
     assert "&nbsp;" not in out
 
 
@@ -141,7 +141,7 @@ def test_maintenance_templates_and_possessives_fixed():
     src = (
         "{{Use mdy dates|date=June 2024}}\n"
         "{{Update source|date=May 2024}}\n"
-        "''ব্রিজারটন''{{'s}} জনপ্রিয়তা এবং [[ভার্জিন রিভার]]{{'}}s সাফল্য এবং Bridgerton{{'s}} বই।"
+        "''ব্রিজারটন''{{'s}} জনপ্রিয়তা এবং [[ভার্জিন রিভার]]{{'}}s সাফল্য এবং Bridgerton{{'s}} বই।"
     )
     out = fix_text(src)["fixed"]
     assert "Use mdy dates" not in out
@@ -152,10 +152,10 @@ def test_maintenance_templates_and_possessives_fixed():
 
 
 def test_translate_categories_offline_and_mocked_live(monkeypatch):
-    src = "[[Category:American drama series]] [[বিষয়শ্রেণী:2020s television series]]"
+    src = "[[Category:American drama series]] [[বিষয়শ্রেণী:2020s television series]]"
     # offline dictionary
     out = translate_categories(src, category_map={"American drama series": "মার্কিন নাট্য ধারাবাহিক"})
-    assert "[[বিষয়শ্রেণী:মার্কিন নাট্য ধারাবাহিক]]" in out
+    assert "[[বিষয়শ্রেণী:মার্কিন নাট্য ধারাবাহিক]]" in out
 
     # mocked MediaWiki langlinks API
     payload = {
@@ -163,7 +163,7 @@ def test_translate_categories_offline_and_mocked_live(monkeypatch):
             "pages": {
                 "1": {
                     "title": "Category:2020s television series",
-                    "langlinks": [{"lang": "bn", "*": "বিষয়শ্রেণী:২০২০-এর দশকের টেলিভিশন ধারাবাহিক"}],
+                    "langlinks": [{"lang": "bn", "*": "বিষয়শ্রেণী:২০২০-এর দশকের টেলিভিশন ধারাবাহিক"}],
                 }
             }
         }
@@ -178,7 +178,7 @@ def test_translate_categories_offline_and_mocked_live(monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=15.0: _FakeResp())
     live_out = translate_categories(src, fetch_live=True)
-    assert "[[বিষয়শ্রেণী:২০২০-এর দশকের টেলিভিশন ধারাবাহিক]]" in live_out
+    assert "[[বিষয়শ্রেণী:২০২০-এর দশকের টেলিভিশন ধারাবাহিক]]" in live_out
 
 
 def test_mt_translate_preserves_extended_series_and_image_params():
@@ -210,7 +210,7 @@ def test_mt_translate_preserves_extended_series_and_image_params():
 def test_validate_rules_catches_english_categories_maint_params_and_devanagari():
     vt = WikipediaTranslator()
 
-    r_cat = vt.validate_rules("[[বিষয়শ্রেণী:2020s American television series]]")
+    r_cat = vt.validate_rules("[[বিষয়শ্রেণী:2020s American television series]]")
     assert not r_cat["valid"]
     assert not r_cat["rules"]["৮"]["ok"]
 
@@ -222,8 +222,122 @@ def test_validate_rules_catches_english_categories_maint_params_and_devanagari()
     assert not r_deva["valid"]
     assert not r_deva["devanagari_clean"]
 
-    # বাংলা দাঁড়ি '।' কোনো দেবনাগরী ত্রুটি হিসেবে ধরা পড়বে না
-    r_ok = vt.validate_rules("এটি সম্পূর্ণ প্রমিত বাংলা বাক্য।\n[[বিষয়শ্রেণী:টেলিভিশন ধারাবাহিক]]")
+    # বাংলা দাঁড়ি '।' কোনো দেবনাগরী ত্রুটি হিসেবে ধরা পড়বে না
+    r_ok = vt.validate_rules("এটি সম্পূর্ণ প্রমিত বাংলা বাক্য।\n[[বিষয়শ্রেণী:টেলিভিশন ধারাবাহিক]]")
     assert r_ok["devanagari_clean"]
     assert r_ok["rules"]["৮"]["ok"]
     assert r_ok["rules"]["১৩"]["ok"]
+
+
+def test_score_poem_style_and_duration_preserved():
+    from common.wikitext_utils import analyze_wikitable  # noqa: F401
+
+    src = (
+        '<poem style="margin-left: 2em;">১৭৮৪ সালে প্রকাশিত</poem>\n'
+        '<score sound="1">\n'
+        '\\relative c\' { \\time 6/8 \\tempo 4. = 75 e4 g8 d4 f8 }\n'
+        '</score>\n'
+        '{{স্থিতিকাল|m=02|s=20}} এবং {{শুরুর তারিখ ও বয়স|1922}} এবং {{রঙের বাক্স|#000080}}।'
+    )
+    out = fix_text(src)["fixed"]
+    assert '<poem style="margin-left: 2em;">' in out
+    assert '\\time 6/8 \\tempo 4. = 75 e4 g8 d4 f8' in out
+    assert '{{স্থিতিকাল|m=02|s=20}}' in out
+    assert '{{শুরুর তারিখ ও বয়স|1922}}' in out
+    assert '{{রঙের বাক্স|#000080}}' in out
+
+    mt_out = translate_wikitext_full(
+        '<score sound="1">\n\\time 3/4 e2. | d2 f4\n</score>\n১৮৩৮ সালের গান।'
+    )
+    assert '\\time 3/4 e2. | d2 f4' in mt_out
+
+
+def test_worldscouting_colors_and_patterns_preserved_and_repaired():
+    src = (
+        "{{তথ্যছক বিশ্ব স্কাউটিং\n"
+        "| gender1 = male\n"
+        "| color_body1 = ৭A৭D৫০\n"
+        "| pattern_body1 = shirt short sleeves\n"
+        "| color_legs1 = 4E5643\n"
+        "}}"
+    )
+    out = fix_text(src)["fixed"]
+    assert "| color_body1 = 7A7D50" in out
+    assert "| color_legs1 = 4E5643" in out
+
+    mt_out = translate_wikitext_full(
+        "{{Infobox WorldScouting\n"
+        "| gender1 = male\n"
+        "| color_body1 = 7A7D50\n"
+        "| pattern_body1 = shirt short sleeves\n"
+        "}}"
+    )
+    assert "| gender1 = male" in mt_out
+    assert "| color_body1 = 7A7D50" in mt_out
+    assert "| pattern_body1 = shirt short sleeves" in mt_out
+
+
+def test_row_header_wikitable_passes_validator_and_table_fixer():
+    from common.wikitext_utils import analyze_wikitable
+
+    table = (
+        '{| class="wikitable"\n'
+        '|- style="text-align:center;"\n'
+        '! প্রতীক\n'
+        '| [[চিত্র:KMT.svg|50px]]\n'
+        '| [[চিত্র:1KD.svg|50px]]\n'
+        '|- style="text-align:center;"\n'
+        '! ওলন্দাজ\n'
+        '| ক\n'
+        '| খ\n'
+        '|}'
+    )
+    report = analyze_wikitable(table)
+    assert report["issues"] == []
+    assert report["header_cols"] == 3
+    assert report["rows"] == 2
+
+    fixed = fix_tables(table)
+    assert "&nbsp;" not in fixed
+    assert "50px" in fixed
+
+    # সত্যিই একটি কোষ কম থাকলে সেটি ঠিকমতো &nbsp; দিয়ে পূরণ হবে
+    short_row_table = (
+        '{| class="wikitable"\n'
+        '|-\n'
+        '! প্রতীক\n'
+        '| ক\n'
+        '| খ\n'
+        '|-\n'
+        '! ওলন্দাজ\n'
+        '| গ\n'
+        '|}'
+    )
+    padded = fix_tables(short_row_table)
+    assert "| &nbsp;" in padded
+    assert analyze_wikitable(padded)["issues"] == []
+
+
+def test_validate_rules_ignores_safe_score_duration_and_row_headers():
+    vt = WikipediaTranslator()
+    wikitext = (
+        '{{তথ্যছক বিশ্ব স্কাউটিং\n'
+        '| start_date = {{শুরুর তারিখ ও বয়স|1922}}\n'
+        '| color_body1 = 7A7D50\n'
+        '| length = {{স্থিতিকাল|m=02|s=20}}\n'
+        '}}\n'
+        '<poem style="margin-left: 2em;">১৭৪৪ সালে প্রকাশিত।</poem>\n'
+        '<score sound="1">\n\\time 6/8 \\tempo 4. = 63 fis8 g a\n</score>\n'
+        '{| class="wikitable"\n'
+        '! প্রতীক\n| ১\n| ২\n'
+        '|-\n'
+        '! ওলন্দাজ\n| ক\n| খ\n'
+        '|}\n'
+        '<ref>{{cite tweet|user=test|number=1482049708294037505}}</ref>\n'
+        '[[বিষয়শ্রেণী:স্কাউটিং]]'
+    )
+    report = vt.validate_rules(wikitext)
+    assert report["valid"], f"অপ্রত্যাশিত ত্রুটি: {report['issues']}"
+    assert report["rules"]["২"]["ok"]
+    assert report["rules"]["৬"]["ok"]
+

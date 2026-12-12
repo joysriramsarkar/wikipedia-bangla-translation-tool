@@ -69,9 +69,31 @@ _MACHINE_PARAM_RE = re.compile(
     r'frame-zoom|marker-size|marksize|latd|latm|lats|latns|longd|longm|longs|longew|'
     r'lat_deg|lat_min|lat_sec|lon_deg|lon_min|lon_sec|lat|long|'
     r'LineColor\d*|background|border|perrow|total_width|width\d*|height\d*|upright|'
+    r'gender\d*|color_body\d*|color_head\d*|color_legs\d*|'
+    r'pattern_body\d*|pattern_head\d*|pattern_legs\d*|cover_size|imagesize\d*|image_size\d*|'
     r'image\d+|link\d+[A-Za-z]*|start\d+[A-Za-z]*|end\d+[A-Za-z]*|'
     r'color\d+[A-Za-z]*|season\d+[A-Za-z]*|series\d+[A-Za-z]*|released\d+[A-Za-z]*)\s*=)'
     r'([^|{}\]\n]+)',
+    re.IGNORECASE,
+)
+
+#: স্বরলিপি, গাণিতিক সূত্র, সিনট্যাক্স হাইলাইট ও যন্ত্রপাঠ্য ট্যাগ ব্লক — ভেতরের অঙ্ক/সংকেত অপরিবর্তিত থাকে।
+_MACHINE_TAG_BLOCK_RE = re.compile(
+    r'(<(?:score|math|ce|chem|syntaxhighlight|source|nowiki|timeline|graph|hiero|pre|code)\b[^>]*>'
+    r'[\s\S]*?</(?:score|math|ce|chem|syntaxhighlight|source|nowiki|timeline|graph|hiero|pre|code)\s*>'
+    r'|<(?:score|math|syntaxhighlight|nowiki|templatestyles)\b[^>]*?/\s*>)',
+    re.IGNORECASE,
+)
+
+#: HTML/Wiki ট্যাগ হেডার (`<poem style="margin-left: 2em;">`, `<div ...>`) — style/অ্যাট্রিবিউট ASCII রাখে।
+_HTML_OPEN_TAG_RE = re.compile(r'(<[a-zA-Z!/][^>\n]*>)')
+
+#: তারিখ, সময়কাল ও রঙের যন্ত্রপাঠ্য টেমপ্লেট (যেমন Start date, স্থিতিকাল, রঙের বাক্স)।
+_MACHINE_TEMPLATE_BLOCK_RE = re.compile(
+    r'(\{\{\s*(?:Start[ _]date(?:[ _]and[ _]age)?|End[ _]date|'
+    r'Birth[ _]date(?:[ _]and[ _]age)?|Death[ _]date(?:[ _]and[ _]age)?|'
+    r'Duration|স্থিতিকাল|শুরুর[ _]তারিখ(?:[ _]ও[ _]ব(?:য়|য়)স)?|সমাপ্তির[ _]তারিখ|'
+    r'রঙের[ _]বাক্স|color[ _]box)\b[^{}]*\}\})',
     re.IGNORECASE,
 )
 
@@ -134,9 +156,12 @@ def protect_machine_spans(text: str):
         _saved.append((marker, match.group(2)))
         return match.group(1) + marker
 
+    text = _MACHINE_TAG_BLOCK_RE.sub(lambda m: _make(m, 1), text)
+    text = _MACHINE_TEMPLATE_BLOCK_RE.sub(lambda m: _make(m, 1), text)
     text = _URL_RE.sub(lambda m: _make(m, 1), text)
     text = _FILE_LINK_RE.sub(lambda m: _make(m, 2), text)
     text = _MACHINE_PARAM_RE.sub(lambda m: _make(m, 2), text)
+    text = _HTML_OPEN_TAG_RE.sub(lambda m: _make(m, 1), text)
 
     out = []
     i = 0

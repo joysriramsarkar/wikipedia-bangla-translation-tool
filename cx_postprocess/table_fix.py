@@ -115,37 +115,35 @@ def _cell_span(cell: str) -> tuple[int, int]:
 def balance_table_columns(block: str) -> str:
     """হেডারের তুলনায় কম ঘর থাকলে সারির শেষে ``&nbsp;`` ঘর যোগ করে।
 
-    ``rowspan``/``colspan`` হিসাব করা হয়: আগের সারির rowspan যে কলাম দখল
-    করে আছে সেগুলো এই সারির বৈধ ঘর। তাই রেপার্টরি-ধরনের সারণিতে ভুল প্যাড
-    হয় না, আবার সত্যিই বাদ পড়া ঘর (যেমন টীকা) পূরণ হয়ে যায়।
+    ``rowspan``/``colspan`` হিসাব করা হয় এবং শীর্ষ কলাম-হেডার ও বাম-পাশের
+    রো-হেডার (``! হেডার`` + ``| ডেটা`` একই সারিতে) উভয় ধরনের সারণি সামলায়।
     """
     if not block:
         return block
 
     lines = block.split('\n')
 
-    header_cols = 0
-    for line in lines:
-        stripped = line.strip()
-        if stripped.startswith('|-') or stripped.startswith('|}'):
-            break
-        if stripped.startswith('!'):
-            header_cols += sum(
-                _cell_span(cell)[0] for cell in _split_cells(stripped[1:], '!!')
-            )
-
-    if header_cols < 1:
-        return block
-
     out: list[str] = []
     row_cells: list[str] = []
+    row_has_data = False
+    header_cols = 0
+    seen_data = False
     occupied: dict[int, int] = {}
     row_index = 0
 
     def flush_row() -> None:
-        nonlocal row_cells, row_index
+        nonlocal row_cells, row_has_data, header_cols, seen_data, row_index
         if not row_cells:
+            row_has_data = False
             return
+        if not row_has_data and not seen_data:
+            w = sum(_cell_span(cell)[0] for cell in row_cells)
+            header_cols = max(header_cols, w)
+            row_cells = []
+            row_has_data = False
+            return
+
+        seen_data = True
         row_index += 1
         covered = {col for col, expiry in occupied.items() if expiry >= row_index}
         for col in [c for c, expiry in occupied.items() if expiry < row_index]:
@@ -162,18 +160,27 @@ def balance_table_columns(block: str) -> str:
                     occupied[column + offset] = row_index + rowspan - 1
             column += colspan
 
-        missing = header_cols - len(covered)
-        if missing > 0:
-            out.extend(['| &nbsp;'] * missing)
+        if header_cols == 0:
+            header_cols = len(covered)
+        else:
+            missing = header_cols - len(covered)
+            if missing > 0:
+                out.extend(['| &nbsp;'] * missing)
         row_cells = []
+        row_has_data = False
 
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith('|-') or stripped.startswith('|}'):
+        if stripped.startswith('{|'):
+            pass
+        elif stripped.startswith('|-') or stripped.startswith('|}'):
             flush_row()
         elif stripped.startswith('|+'):
             pass
+        elif stripped.startswith('!'):
+            row_cells.extend(_split_cells(stripped[1:], '!!'))
         elif stripped.startswith('|'):
+            row_has_data = True
             row_cells.extend(_split_cells(stripped[1:], '||'))
         out.append(line)
 
